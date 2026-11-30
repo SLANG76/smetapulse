@@ -20,213 +20,262 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- ПРОДУКТОВЫЙ CSS ---
+# --- АДАПТИВНЫЙ CSS С ЖЁСТКОЙ ФИКСАЦИЕЙ КОНТРАСТНОСТИ (ЧТОБЫ НИЧЕГО НЕ ПРОПАДАЛО В ТЁМНОЙ ТЕМЕ) ---
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-    html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        color: #111827;
-    }
-    .stApp {
-        background-color: #f8fafc;
-    }
+:root {
+    color-scheme: light !important;
+}
+
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+    background-color: #f4f6f9 !important;
+    color: #0f172a !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+/* Жёсткий тёмный цвет для всех стандартных текстов Streamlit (лечит невидимый белый текст) */
+.stApp p, .stApp span, .stApp label, .stApp div,
+[data-testid="stWidgetLabel"] p,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stCheckbox"] label span,
+[data-testid="stFileUploader"] label,
+[data-testid="stFileUploader"] section,
+[data-testid="stFileUploader"] small {
+    color: #0f172a !important;
+}
+
+.block-container {
+    max-width: 1180px;
+    padding: 1.5rem 1.25rem 3rem 1.25rem !important;
+}
+
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
+    display: none !important;
+}
+
+/* Шапка */
+.sp-header {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+}
+.sp-logo-box {
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    border-radius: 12px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.sp-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.sp-title {
+    font-size: 1.22rem;
+    font-weight: 700;
+    color: #0f172a !important;
+    margin: 0;
+}
+.sp-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #047857 !important;
+    background: #d1fae5;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+.sp-subtitle {
+    font-size: 0.85rem;
+    color: #475569 !important;
+    margin-top: 4px;
+}
+
+/* Поля ввода */
+[data-testid="stFileUploader"] section {
+    background-color: #ffffff !important;
+    border: 1px dashed #cbd5e1 !important;
+    border-radius: 10px !important;
+}
+[data-testid="stNumberInput"] input {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+}
+
+/* KPI-карточки */
+.kpi-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
+}
+.kpi-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+.kpi-lbl {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: #64748b !important;
+}
+.kpi-val {
+    font-size: 1.38rem;
+    font-weight: 700;
+    color: #0f172a !important;
+    font-variant-numeric: tabular-nums;
+}
+.kpi-note {
+    font-size: 0.78rem;
+    margin-top: 4px;
+    font-weight: 500;
+}
+.note-red { color: #dc2626 !important; }
+.note-green { color: #059669 !important; }
+.note-gray { color: #64748b !important; }
+
+/* Белые панели */
+.white-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+}
+.card-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.card-ttl {
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: #0f172a !important;
+}
+.card-tag {
+    font-size: 0.75rem;
+    color: #475569 !important;
+    background: #f1f5f9;
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+
+/* Карточки перерасхода */
+.alert-row {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+}
+.alert-row-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #991b1b !important;
+}
+.alert-row-sub {
+    font-size: 0.77rem;
+    color: #7f1d1d !important;
+    margin-top: 3px;
+}
+
+/* Кнопки */
+.stButton > button[kind="primary"] {
+    background-color: #059669 !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    padding: 0.55rem 1.2rem !important;
+}
+.stButton > button[kind="primary"] p,
+.stButton > button[kind="primary"] span {
+    color: #ffffff !important;
+}
+.stButton > button[kind="primary"]:hover {
+    background-color: #047857 !important;
+}
+.stDownloadButton > button {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    font-weight: 500 !important;
+}
+
+/* Ответ ИИ */
+.ai-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #059669;
+    border-radius: 8px;
+    padding: 16px;
+    margin-top: 12px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: #0f172a !important;
+}
+
+/* АДАПТИВНОСТЬ ДЛЯ ПЛАНШЕТОВ И ТЕЛЕФОНОВ */
+@media (max-width: 768px) {
     .block-container {
-        max-width: 1180px;
-        padding-top: 1.4rem;
-        padding-bottom: 3rem;
+        padding: 1rem 0.75rem 2rem 0.75rem !important;
     }
-
-    #MainMenu, footer, header { visibility: hidden; }
-    div[data-testid="stToolbar"] { display: none; }
-
-    /* Шапка с лёгкой векторной иллюстрацией объекта */
-    .hero-banner {
-        background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
-        border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        padding: 18px 24px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 18px;
+    .sp-header {
+        padding: 14px 16px;
+        gap: 12px;
     }
-    .hero-left {
-        display: flex;
-        align-items: center;
-        gap: 18px;
+    .sp-title {
+        font-size: 1.08rem;
     }
-    .brand-title {
-        font-size: 1.25rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-        color: #0f172a;
-        display: flex;
-        align-items: center;
-        gap: 10px;
+    .kpi-val {
+        font-size: 1.2rem;
     }
-    .brand-badge {
-        font-size: 0.75rem;
-        color: #047857;
-        background: #d1fae5;
-        padding: 2px 10px;
-        border-radius: 999px;
-        font-weight: 600;
+    .white-card {
+        padding: 14px 14px;
     }
-    .brand-desc {
-        font-size: 0.85rem;
-        color: #64748b;
-        margin-top: 3px;
+}
+@media (max-width: 480px) {
+    .sp-logo-box {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
     }
-
-    /* Карточки метрик с иконками */
-    .kpi-card {
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 16px 18px;
-        height: 100%;
+    .kpi-box {
+        padding: 12px 14px;
     }
-    .kpi-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 8px;
-    }
-    .kpi-label {
-        font-size: 0.8rem;
-        font-weight: 500;
-        color: #6b7280;
-    }
-    .kpi-icon {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .icon-slate { background: #f1f5f9; color: #475569; }
-    .icon-red { background: #fee2e2; color: #dc2626; }
-    .icon-green { background: #d1fae5; color: #059669; }
-    .icon-amber { background: #fef3c7; color: #d97706; }
-
-    .kpi-value {
-        font-size: 1.42rem;
-        font-weight: 700;
-        color: #111827;
-        font-variant-numeric: tabular-nums;
-        letter-spacing: -0.02em;
-    }
-    .kpi-sub {
-        font-size: 0.77rem;
-        margin-top: 5px;
-        font-weight: 500;
-    }
-    .sub-danger { color: #dc2626; }
-    .sub-ok { color: #059669; }
-    .sub-muted { color: #6b7280; }
-
-    /* Панели контента */
-    .panel {
-        background: #ffffff;
-        border: 1px solid #e5e7eb;
-        border-radius: 12px;
-        padding: 20px 22px;
-        margin-bottom: 16px;
-    }
-    .panel-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 12px;
-    }
-    .panel-title {
-        font-size: 0.96rem;
-        font-weight: 600;
-        color: #111827;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .panel-hint {
-        font-size: 0.78rem;
-        color: #6b7280;
-        background: #f3f4f6;
-        padding: 2px 8px;
-        border-radius: 6px;
-    }
-
-    /* Карточка аномалии */
-    .anom-item {
-        padding: 11px 14px;
-        border-radius: 8px;
-        background: #fff5f5;
-        border: 1px solid #fed7d7;
-        margin-bottom: 9px;
-    }
-    .anom-top {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #9b2c2c;
-    }
-    .anom-meta {
-        font-size: 0.77rem;
-        color: #742a2a;
-        margin-top: 3px;
-        font-variant-numeric: tabular-nums;
-    }
-
-    /* Кнопки */
-    .stButton > button[kind="primary"] {
-        background-color: #0f172a;
-        color: #ffffff;
-        border: none;
-        border-radius: 8px;
-        font-weight: 500;
-        font-size: 0.86rem;
-        padding: 0.5rem 1.2rem;
-    }
-    .stButton > button[kind="primary"]:hover {
-        background-color: #1e293b;
-    }
-    .stDownloadButton > button {
-        background-color: #ffffff;
-        color: #334155;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        font-size: 0.84rem;
-        font-weight: 500;
-    }
-
-    /* Ответ ИИ */
-    .ai-output {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-left: 3px solid #059669;
-        border-radius: 8px;
-        padding: 16px 18px;
-        margin-top: 12px;
-        font-size: 0.88rem;
-        line-height: 1.6;
-        color: #1e293b;
-    }
+}
 </style>
 """, unsafe_allow_html=True)
 
 # --- SQLITE ---
 conn = sqlite3.connect("smetapuls.db", check_same_thread=False)
-conn.execute("""
-CREATE TABLE IF NOT EXISTS runs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    initial_cash REAL,
-    min_cash REAL,
-    gap_weeks TEXT
-)
-""")
+conn.execute("CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, initial_cash REAL, min_cash REAL, gap_weeks TEXT)")
 conn.commit()
 
 # --- ГЕНЕРАЦИЯ ШАБЛОНА EXCEL ---
@@ -265,11 +314,10 @@ def create_demo_excel():
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
         df_smeta.to_excel(writer, sheet_name="Смета", index=False)
         df_income.to_excel(writer, sheet_name="Поступления", index=False)
-
         wb = writer.book
         hdr_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
         hdr_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
-        thin = Side(border_style="thin", color="E5E7EB")
+        thin = Side(border_style="thin", color="E2E8F0")
         border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
         for name, widths in [("Смета", [12, 42, 18, 18]), ("Поступления", [12, 20, 44])]:
@@ -300,38 +348,29 @@ def classify_expenses(df):
     return df
 
 # =========================================================
-# ШАПКА С МИНИМАЛИСТИЧНОЙ ИЛЛЮСТРАЦИЕЙ СТРОИТЕЛЬНОГО ОБЪЕКТА
+# ШАПКА (БЕЗ ОТСТУПОВ В HTML, ЧТОБЫ НЕ ПОКАЗЫВАЛСЯ КОД)
 # =========================================================
-building_svg = """
-<svg width="54" height="54" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect x="6" y="6" width="52" height="52" rx="12" fill="#ECFDF5"/>
-  <path d="M18 48V24L32 16L46 24V48H18Z" fill="#10B981" fill-opacity="0.18" stroke="#059669" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M26 48V36H38V48" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="24" y="25" width="4" height="4" rx="1" fill="#059669"/>
-  <rect x="36" y="25" width="4" height="4" rx="1" fill="#059669"/>
-  <path d="M14 48H50" stroke="#047857" stroke-width="2" stroke-linecap="round"/>
-</svg>
-"""
+h1, h2 = st.columns([3.2, 1])
+with h1:
+    header_html = (
+        '<div class="sp-header">'
+        '<div class="sp-logo-box">'
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>'
+        '</svg>'
+        '</div>'
+        '<div>'
+        '<div class="sp-title-row">'
+        '<span class="sp-title">СметаПульс</span>'
+        '<span class="sp-badge">Объект: ЖК «Северный»</span>'
+        '</div>'
+        '<div class="sp-subtitle">Контроль денежного потока, прогноз кассовых разрывов и аудит сметы</div>'
+        '</div>'
+        '</div>'
+    )
+    st.markdown(header_html, unsafe_allow_html=True)
 
-h_left, h_right = st.columns([3.4, 1])
-with h_left:
-    st.markdown(f"""
-    <div class="hero-banner">
-        <div class="hero-left">
-            {building_svg}
-            <div>
-                <div class="brand-title">
-                    СметаПульс
-                    <span class="brand-badge">Объект: ЖК «Северный»</span>
-                </div>
-                <div class="brand-desc">Финансовый контроль сметы, прогноз кассовых разрывов и аудит цен</div>
-            </div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-with h_right:
-    st.write("")
+with h2:
     st.download_button(
         label="Скачать шаблон .xlsx",
         data=create_demo_excel(),
@@ -341,22 +380,21 @@ with h_right:
     )
 
 # =========================================================
-# КОМПАКТНАЯ СТРОКА ПАРАМЕТРОВ
+# УПРАВЛЕНИЕ ДАННЫМИ (АДАПТИВНАЯ СЕТКА)
 # =========================================================
-ctrl1, ctrl2, ctrl3 = st.columns([1.6, 1, 1.1])
-with ctrl1:
+c_file, c_cash, c_demo = st.columns([1.6, 1, 1])
+with c_file:
     uploaded_file = st.file_uploader("Загрузить смету (.xlsx)", type=["xlsx"])
-with ctrl2:
+with c_cash:
     current_cash = st.number_input("Остаток на счёте (₸)", value=1500000, step=100000)
-with ctrl3:
+with c_demo:
     st.write("")
-    st.write("")
-    use_demo = st.checkbox("Демо-данные объекта", value=True)
+    use_demo = st.checkbox("Демо-данные (8 недель)", value=True)
 
 excel_source = uploaded_file if uploaded_file is not None else (io.BytesIO(create_demo_excel()) if use_demo else None)
 
 if excel_source is None:
-    st.info("Загрузите файл сметы в формате .xlsx или включите демо-данные.")
+    st.info("Загрузите Excel-файл по шаблону или включите галочку «Демо-данные».")
     st.stop()
 
 # --- РАСЧЁТЫ ---
@@ -401,81 +439,63 @@ conn.execute("INSERT INTO runs (initial_cash, min_cash, gap_weeks) VALUES (?, ?,
 conn.commit()
 
 # =========================================================
-# 4 KPI-КАРТОЧКИ С ТОНКИМИ ВЕКТОРНЫМИ ИКОНКАМИ
+# 4 KPI-КАРТОЧКИ (НА ТЕЛЕФОНЕ ВСТАЮТ В 2 РЯДА ПО 2 КАРТОЧКИ)
 # =========================================================
 def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
 
-svg_doc = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>'
-svg_trend = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>'
-svg_alert = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-svg_wallet = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>'
+k1, k2 = st.columns(2)
+k3, k4 = st.columns(2)
 
-k1, k2, k3, k4 = st.columns(4)
 with k1:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <span class="kpi-label">Бюджет сметы</span>
-            <span class="kpi-icon icon-slate">{svg_doc}</span>
-        </div>
-        <div class="kpi-value">{fmt(total_plan)}</div>
-        <div class="kpi-sub sub-muted">Горизонт: 8 недель</div>
-    </div>""", unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="kpi-box"><div class="kpi-head"><span class="kpi-lbl">Бюджет сметы</span></div>'
+        f'<div class="kpi-val">{fmt(total_plan)}</div>'
+        f'<div class="kpi-note note-gray">План на 8 недель</div></div>',
+        unsafe_allow_html=True
+    )
 
 with k2:
     is_gap = min_balance < 0
-    sub_cls = "sub-danger" if is_gap else "sub-ok"
-    icon_cls = "icon-red" if is_gap else "icon-green"
-    sub_txt = f"Разрыв на {gap_weeks_str} нед." if is_gap else "Дефицита нет"
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <span class="kpi-label">Мин. остаток (прогноз)</span>
-            <span class="kpi-icon {icon_cls}">{svg_trend}</span>
-        </div>
-        <div class="kpi-value">{fmt(min_balance)}</div>
-        <div class="kpi-sub {sub_cls}">{sub_txt}</div>
-    </div>""", unsafe_allow_html=True)
+    note_cls = "note-red" if is_gap else "note-green"
+    note_txt = f"Кассовый разрыв: {gap_weeks_str} нед." if is_gap else "Дефицита средств нет"
+    st.markdown(
+        f'<div class="kpi-box"><div class="kpi-head"><span class="kpi-lbl">Мин. остаток (прогноз)</span></div>'
+        f'<div class="kpi-val">{fmt(min_balance)}</div>'
+        f'<div class="kpi-note {note_cls}">{note_txt}</div></div>',
+        unsafe_allow_html=True
+    )
 
 with k3:
     over_sum = anomalies["Отклонение_тг"].sum() if not anomalies.empty else 0
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <span class="kpi-label">Перерасход по факту</span>
-            <span class="kpi-icon {'icon-amber' if over_sum > 0 else 'icon-slate'}">{svg_alert}</span>
-        </div>
-        <div class="kpi-value">{fmt(over_sum)}</div>
-        <div class="kpi-sub {'sub-danger' if over_sum > 0 else 'sub-muted'}">{len(anomalies)} поз. выше сметы</div>
-    </div>""", unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="kpi-box"><div class="kpi-head"><span class="kpi-lbl">Перерасход по факту</span></div>'
+        f'<div class="kpi-val">{fmt(over_sum)}</div>'
+        f'<div class="kpi-note {"note-red" if over_sum > 0 else "note-gray"}">{len(anomalies)} поз. выше сметы</div></div>',
+        unsafe_allow_html=True
+    )
 
 with k4:
-    st.markdown(f"""
-    <div class="kpi-card">
-        <div class="kpi-top">
-            <span class="kpi-label">Свободные средства</span>
-            <span class="kpi-icon icon-green">{svg_wallet}</span>
-        </div>
-        <div class="kpi-value">{fmt(current_cash)}</div>
-        <div class="kpi-sub sub-muted">На счёте сегодня</div>
-    </div>""", unsafe_allow_html=True)
-
-st.write("")
+    st.markdown(
+        f'<div class="kpi-box"><div class="kpi-head"><span class="kpi-lbl">Свободные средства</span></div>'
+        f'<div class="kpi-val">{fmt(current_cash)}</div>'
+        f'<div class="kpi-note note-gray">На счёте сегодня</div></div>',
+        unsafe_allow_html=True
+    )
 
 # =========================================================
-# ОСНОВНАЯ РАБОЧАЯ СЕТКА: СЛЕВА ГРАФИК И ТАБЛИЦЫ, СПРАВА СТРУКТУРА И ИИ
+# ОСНОВНОЙ ДАШБОРД (АДАПТИВНЫЕ КОЛОНКИ)
 # =========================================================
-col_main, col_side = st.columns([1.85, 1])
+col_main, col_side = st.columns([1.8, 1])
 
 with col_main:
-    st.markdown("""
-    <div class="panel">
-        <div class="panel-head">
-            <span class="panel-title">Платёжный календарь и остаток средств</span>
-            <span class="panel-hint">Прогноз на 8 недель</span>
-        </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        '<div class="white-card"><div class="card-hdr">'
+        '<span class="card-ttl">Платёжный календарь и остаток средств</span>'
+        '<span class="card-tag">Прогноз на 8 недель</span>'
+        '</div>',
+        unsafe_allow_html=True
+    )
 
     colors = ["#ef4444" if val < 0 else "#10b981" for val in cf["Остаток"]]
     fig = go.Figure()
@@ -486,75 +506,70 @@ with col_main:
         marker_line_width=0,
         text=[f"{val/1000:,.0f}k".replace(",", " ") for val in cf["Остаток"]],
         textposition="outside",
-        textfont=dict(size=11, color="#374151"),
+        textfont=dict(size=11, color="#0f172a"),
         width=0.45
     ))
-    fig.add_hline(y=0, line_width=1, line_color="#9ca3af")
+    fig.add_hline(y=0, line_width=1, line_color="#94a3b8")
     fig.update_layout(
         plot_bgcolor="#ffffff",
         paper_bgcolor="#ffffff",
-        yaxis=dict(showgrid=True, gridcolor="#f3f4f6", zeroline=False, showticklabels=False),
-        xaxis=dict(showgrid=False, tickfont=dict(size=12, color="#4b5563")),
+        yaxis=dict(showgrid=True, gridcolor="#f1f5f9", zeroline=False, showticklabels=False),
+        xaxis=dict(showgrid=False, tickfont=dict(size=12, color="#334155")),
         height=300,
-        margin=dict(t=22, b=10, l=5, r=5),
+        margin=dict(t=24, b=10, l=5, r=5),
         showlegend=False
     )
-    st.plotly_chart(fig, use_container_width=True)
-    st.markdown("</div>", unsafe_allow_html=True)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    # Вкладки таблиц под графиком
-    t_smeta, t_cf = st.tabs(["Позиции сметы (План / Факт)", "Движение денег по неделям"])
+    t_smeta, t_cf = st.tabs(["Позиции сметы", "Движение по неделям"])
     with t_smeta:
         smeta_disp = df_smeta[["Неделя", "Категория", "Наименование", "План", "Факт", "Отклонение_%"]].copy()
         smeta_disp.columns = ["Нед.", "Категория", "Наименование", "План (₸)", "Факт (₸)", "Откл. (%)"]
-        st.dataframe(smeta_disp, use_container_width=True, hide_index=True, height=270)
+        st.dataframe(smeta_disp, use_container_width=True, hide_index=True, height=260)
     with t_cf:
         cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
         cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы (₸)", "Остаток (₸)"]
-        st.dataframe(cf_disp, use_container_width=True, hide_index=True, height=270)
+        st.dataframe(cf_disp, use_container_width=True, hide_index=True, height=260)
 
 with col_side:
-    # 1. Контроль цен
-    st.markdown("""
-    <div class="panel">
-        <div class="panel-head">
-            <span class="panel-title">Контроль цен</span>
-            <span class="panel-hint">Isolation Forest</span>
-        </div>
-    """, unsafe_allow_html=True)
-
+    # Контроль цен
+    st.markdown(
+        '<div class="white-card"><div class="card-hdr">'
+        '<span class="card-ttl">Контроль цен</span>'
+        '<span class="card-tag">Isolation Forest</span>'
+        '</div>',
+        unsafe_allow_html=True
+    )
     if not anomalies.empty:
         for _, r in anomalies.iterrows():
-            st.markdown(f"""
-            <div class="anom-item">
-                <div class="anom-top">
-                    <span>{r['Наименование']}</span>
-                    <span>+{r['Отклонение_%']}%</span>
-                </div>
-                <div class="anom-meta">Неделя {int(r['Неделя'])} • {fmt(r['План'])} → {fmt(r['Факт'])}</div>
-            </div>
-            """, unsafe_allow_html=True)
+            st.markdown(
+                f'<div class="alert-row">'
+                f'<div class="alert-row-top"><span>{r["Наименование"]}</span><span>+{r["Отклонение_%"]}%</span></div>'
+                f'<div class="alert-row-sub">Неделя {int(r["Неделя"])} • {fmt(r["План"])} → {fmt(r["Факт"])}</div>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
     else:
-        st.caption("Отклонений выше сметной стоимости не найдено.")
-    st.markdown("</div>", unsafe_allow_html=True)
+        st.write("Завышений цен не обнаружено.")
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    # 2. Кольцевая диаграмма структуры бюджета
+    # Структура затрат
     cat_summary = df_smeta.groupby("Категория")[["План", "Факт"]].sum().reset_index()
-    st.markdown("""
-    <div class="panel">
-        <div class="panel-head">
-            <span class="panel-title">Структура затрат</span>
-            <span class="panel-hint">ИИ-классификация</span>
-        </div>
-    """, unsafe_allow_html=True)
-
+    st.markdown(
+        '<div class="white-card"><div class="card-hdr">'
+        '<span class="card-ttl">Структура затрат</span>'
+        '<span class="card-tag">ИИ-классификация</span>'
+        '</div>',
+        unsafe_allow_html=True
+    )
     fig_donut = go.Figure(data=[go.Pie(
         labels=cat_summary["Категория"],
         values=cat_summary["План"],
-        hole=0.62,
+        hole=0.6,
         marker=dict(colors=["#059669", "#0284c7", "#f59e0b", "#6366f1"]),
         textinfo="label+percent",
-        textfont=dict(size=11)
+        textfont=dict(size=11, color="#0f172a")
     )])
     fig_donut.update_layout(
         showlegend=False,
@@ -562,20 +577,20 @@ with col_side:
         margin=dict(t=5, b=5, l=5, r=5),
         paper_bgcolor="#ffffff"
     )
-    st.plotly_chart(fig_donut, use_container_width=True)
-    st.markdown("</div>", unsafe_allow_html=True)
+    st.plotly_chart(fig_donut, use_container_width=True, config={"displayModeBar": False})
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    # 3. Встроенный ИИ-аналитик
-    st.markdown("""
-    <div class="panel">
-        <div class="panel-head">
-            <span class="panel-title">ИИ-рекомендации</span>
-            <span class="panel-hint">Gemini Flash</span>
-        </div>
-        <p style="font-size:0.81rem; color:#6b7280; margin-bottom:12px;">
-            Управленческие меры по закрытию кассового разрыва и работе с поставщиками.
-        </p>
-    """, unsafe_allow_html=True)
+    # ИИ-аналитик
+    st.markdown(
+        '<div class="white-card"><div class="card-hdr">'
+        '<span class="card-ttl">Рекомендации ИИ</span>'
+        '<span class="card-tag">Gemini Flash</span>'
+        '</div>'
+        '<div style="font-size:0.82rem; color:#475569; margin-bottom:12px;">'
+        'Управленческие действия по закрытию кассового разрыва и снижению перерасхода.'
+        '</div>',
+        unsafe_allow_html=True
+    )
 
     if st.button("Рассчитать план действий", type="primary", use_container_width=True):
         api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
@@ -607,6 +622,6 @@ with col_side:
                     contents=prompt,
                     config=types.GenerateContentConfig(temperature=0.2)
                 )
-                st.markdown(f'<div class="ai-output">{response.text}</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="ai-box">{response.text}</div>', unsafe_allow_html=True)
 
-    st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
