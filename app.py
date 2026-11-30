@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
+import plotly.express as px
 import streamlit as st
 import streamlit.components.v1 as components
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -22,7 +23,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- СТИЛИ ДЛЯ ПЕЧАТИ И АККУРАТНЫХ ОТСТУПОВ (БЕЗ ПЕРЕКРАСКИ СИСТЕМНЫХ ЦВЕТОВ) ---
+# --- СТИЛИ: ПРЯЧЕМ ПАНЕЛЬ GITHUB/SHARE, НАСТРАИВАЕМ ОТСТУПЫ И ПЕЧАТЬ ---
 st.markdown("""
 <style>
 .block-container {
@@ -32,8 +33,14 @@ st.markdown("""
     padding-right: 2rem;
     max-width: 1320px;
 }
-#MainMenu, footer, [data-testid="stDecoration"] {
-    display: none;
+/* Скрываем верхнюю системную полосу Streamlit со ссылкой на GitHub и Share */
+header[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+.stAppDeployButton,
+#MainMenu,
+footer {
+    display: none !important;
 }
 @media (max-width: 768px) {
     .block-container {
@@ -47,7 +54,6 @@ st.markdown("""
     .stButton,
     .stDownloadButton,
     [data-testid="stFileUploader"],
-    [data-testid="stToolbar"],
     header {
         display: none !important;
     }
@@ -59,8 +65,8 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- БАЗА ДАННЫХ SQLITE ---
-conn = sqlite3.connect("smetapuls.db", check_same_thread=False)
+# --- БАЗА ДАННЫХ SQLITE (С АВТООБНОВЛЕНИЕМ СХЕМЫ БЕЗ ОШИБОК) ---
+conn = sqlite3.connect("smetapuls_v2.db", check_same_thread=False)
 conn.execute("""
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,8 +151,15 @@ def classify_expenses(df):
     df["Раздел"] = clf.predict(vec.transform(df["Наименование"].astype(str)))
     return df
 
+if "uploader_key" not in st.session_state:
+    st.session_state["uploader_key"] = 0
+if "ai_result_title" not in st.session_state:
+    st.session_state["ai_result_title"] = None
+if "ai_result_text" not in st.session_state:
+    st.session_state["ai_result_text"] = None
+
 # =========================================================
-# 1. ВЕРХНЯЯ ПАНЕЛЬ ПРОДУКТА (КАК В SMETROOM)
+# 1. ВЕРХНЯЯ ПАНЕЛЬ ПРОДУКТА
 # =========================================================
 top_l, top_r1, top_r2, top_r3 = st.columns([2.6, 1, 1, 0.8])
 with top_l:
@@ -168,40 +181,43 @@ with top_r1:
 with top_r2:
     st.write("")
     if st.button("Сбросить данные", use_container_width=True):
-        st.session_state.pop("uploaded_cache", None)
+        st.session_state["uploader_key"] += 1
+        st.session_state["ai_result_title"] = None
+        st.session_state["ai_result_text"] = None
         st.rerun()
 
 with top_r3:
     st.write("")
     if st.button("Печать", use_container_width=True):
-        components.html("<script>window.parent.print();</script>", height=0, width=0)
+        st.session_state["do_print"] = True
+
+if st.session_state.get("do_print"):
+    st.session_state["do_print"] = False
+    components.html("<script>setTimeout(function(){ window.parent.print(); }, 250);</script>", height=0, width=0)
 
 st.divider()
 
 # =========================================================
-# 2. БЛОК AI-СМЕТЧИКА И ЗАГРУЗКИ ФАЙЛА (КАК В SMETROOM)
+# 2. БЛОК AI-АНАЛИТИКА И РЕКВИЗИТОВ ОБЪЕКТА
 # =========================================================
 col_ai, col_obj = st.columns([1.4, 1])
 
 with col_ai:
     with st.container(border=True):
         st.markdown("**AI-аналитик сметы** · `Готов к работе`")
-        st.caption("Загрузите ведомость (.xlsx) или используйте загруженный объект. AI классифицирует затраты, проверит цены и предупредит о нехватке денег.")
+        st.caption("Загрузите ведомость (.xlsx) или используйте текущий объект. Нажмите кнопку ниже для проверки:")
 
         uploaded_file = st.file_uploader(
             "Загрузить файл Excel (.xlsx)",
             type=["xlsx"],
+            key=f"uploader_{st.session_state['uploader_key']}",
             label_visibility="collapsed"
         )
 
         q1, q2, q3 = st.columns(3)
-        ai_trigger = None
-        if q1.button("Проверить кассовый разрыв", type="primary", use_container_width=True):
-            ai_trigger = "gap"
-        if q2.button("Проверить цены в смете", use_container_width=True):
-            ai_trigger = "prices"
-        if q3.button("Сформировать план мер", use_container_width=True):
-            ai_trigger = "plan"
+        btn_gap = q1.button("Проверить разрыв", type="primary", use_container_width=True)
+        btn_prices = q2.button("Проверить цены в смете", use_container_width=True)
+        btn_plan = q3.button("Сформировать план мер", use_container_width=True)
 
 with col_obj:
     with st.container(border=True):
@@ -216,19 +232,23 @@ with col_obj:
 
 # --- ЧТЕНИЕ ДАННЫХ ---
 if uploaded_file is not None:
-    raw_smeta = pd.read_excel(uploaded_file, sheet_name="Смета").dropna(subset=["Неделя"]).copy()
-    raw_income = pd.read_excel(uploaded_file, sheet_name="Поступления").dropna(subset=["Неделя"]).copy()
-    raw_smeta["Неделя"] = raw_smeta["Неделя"].astype(int)
-    raw_income["Неделя"] = raw_income["Неделя"].astype(int)
-    raw_smeta = classify_expenses(raw_smeta)
-    if "Ед. изм." not in raw_smeta.columns:
-        raw_smeta["Ед. изм."] = "компл."
-    if "Кол-во" not in raw_smeta.columns:
-        raw_smeta["Кол-во"] = 1.0
-    if "Цена (₸)" not in raw_smeta.columns:
-        raw_smeta["Цена (₸)"] = raw_smeta["План"]
-    df_smeta = raw_smeta
-    df_income = raw_income
+    try:
+        raw_smeta = pd.read_excel(uploaded_file, sheet_name="Смета").dropna(subset=["Неделя"]).copy()
+        raw_income = pd.read_excel(uploaded_file, sheet_name="Поступления").dropna(subset=["Неделя"]).copy()
+        raw_smeta["Неделя"] = raw_smeta["Неделя"].astype(int)
+        raw_income["Неделя"] = raw_income["Неделя"].astype(int)
+        raw_smeta = classify_expenses(raw_smeta)
+        if "Ед. изм." not in raw_smeta.columns:
+            raw_smeta["Ед. изм."] = "компл."
+        if "Кол-во" not in raw_smeta.columns:
+            raw_smeta["Кол-во"] = 1.0
+        if "Цена (₸)" not in raw_smeta.columns:
+            raw_smeta["Цена (₸)"] = raw_smeta["План"]
+        df_smeta = raw_smeta
+        df_income = raw_income
+    except Exception as e:
+        st.error(f"Ошибка чтения Excel-файла. Убедитесь, что в файле есть листы «Смета» и «Поступления». ({e})")
+        st.stop()
 else:
     df_smeta, df_income = default_s, default_i
 
@@ -242,7 +262,6 @@ total_plan = df_smeta["План"].sum()
 total_fact = df_smeta["Факт"].sum()
 fact_pct = round((total_fact / total_plan * 100), 1) if total_plan > 0 else 0
 
-# Предварительный расчёт остатков
 temp_exp = np.where(df_smeta["Факт"] > 0, df_smeta["Факт"], df_smeta["План"])
 df_smeta["Расход_прогноз"] = temp_exp
 w_exp = df_smeta.groupby("Неделя")["Расход_прогноз"].sum().reset_index()
@@ -278,7 +297,7 @@ with k4:
         st.metric("Свободные средства", fmt(current_cash), delta="На счёте сегодня", delta_color="off")
 
 # =========================================================
-# 4. РАБОЧИЕ ВКЛАДКИ (СМЕТА / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ / ДОКУМЕНТ НА ПЕЧАТЬ)
+# 4. РАБОЧИЕ ВКЛАДКИ (СМЕТА / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ / ВЕДОМОСТЬ ДЛЯ ПЕЧАТИ)
 # =========================================================
 tab_smeta, tab_cf, tab_doc = st.tabs([
     f"Смета ({len(df_smeta)})",
@@ -286,7 +305,6 @@ tab_smeta, tab_cf, tab_doc = st.tabs([
     "Ведомость для печати"
 ])
 
-# --- ВКЛАДКА 1: РЕДАКТИРУЕМАЯ СМЕТА С ФИЛЬТРОМ РАЗДЕЛОВ ---
 with tab_smeta:
     sections = ["Все разделы", "Материалы", "Зарплата", "Техника", "Субподряд"]
     selected_sec = st.radio("Раздел сметы", sections, horizontal=True, label_visibility="collapsed")
@@ -314,17 +332,21 @@ with tab_smeta:
         }
     )
 
-    # Пересчёт после редактирования таблицы
     if selected_sec == "Все разделы":
         active_smeta = edited_df.copy()
     else:
         other_rows = df_smeta[df_smeta["Раздел"] != selected_sec][["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "План", "Факт"]]
         active_smeta = pd.concat([other_rows, edited_df], ignore_index=True)
 
+    active_smeta = active_smeta.dropna(subset=["Неделя", "План"]).copy()
+    active_smeta["Факт"] = active_smeta["Факт"].fillna(0)
     active_smeta["Отклонение_тг"] = np.where(active_smeta["Факт"] > 0, active_smeta["Факт"] - active_smeta["План"], 0)
-    active_smeta["Отклонение_%"] = np.where(active_smeta["Факт"] > 0, (active_smeta["Отклонение_тг"] / active_smeta["План"] * 100).round(1), 0)
+    active_smeta["Отклонение_%"] = np.where(
+        (active_smeta["Факт"] > 0) & (active_smeta["План"] > 0),
+        (active_smeta["Отклонение_тг"] / active_smeta["План"] * 100).round(1),
+        0
+    )
 
-    # Поиск аномалий
     fact_only = active_smeta[active_smeta["Факт"] > 0].copy()
     if len(fact_only) >= 3:
         iso = IsolationForest(contamination=0.25, random_state=42)
@@ -341,13 +363,14 @@ with tab_smeta:
     else:
         st.success("AI-проверка цен: замечаний нет, фактические цены в пределах сметы.")
 
-# --- ПЕРЕСЧЁТ ДЕНЕЖНОГО ПОТОКА ПО АКТУАЛЬНОЙ ТАБЛИЦЕ ---
+# --- ПЕРЕСЧЁТ ДЕНЕЖНОГО ПОТОКА ---
 active_smeta["Расход_прогноз"] = np.where(active_smeta["Факт"] > 0, active_smeta["Факт"], active_smeta["План"])
 weekly_exp = active_smeta.groupby("Неделя")["Расход_прогноз"].sum().reset_index()
 cf = pd.merge(df_income[["Неделя", "Сумма"]], weekly_exp, on="Неделя", how="outer").fillna(0).sort_values("Неделя")
 
-X_reg = sm.add_constant(cf["Неделя"])
-cf["Тренд_расходов"] = sm.OLS(cf["Расход_прогноз"], X_reg).fit().predict(X_reg).round(0)
+if len(cf) >= 2:
+    X_reg = sm.add_constant(cf["Неделя"])
+    cf["Тренд_расходов"] = sm.OLS(cf["Расход_прогноз"], X_reg).fit().predict(X_reg).round(0)
 
 balances = []
 bal = current_cash
@@ -367,41 +390,66 @@ conn.execute(
 )
 conn.commit()
 
-# --- БЛОК ОТВЕТА AI-СМЕТЧИКА (ЕСЛИ НАЖАТА ОДНА ИЗ КНОПОК СВЕРХУ) ---
-if ai_trigger is not None:
+# --- ОБРАБОТКА ВСЕХ 3 КНОПОК AI-АНАЛИТИКА ---
+def run_gemini_analysis(mode):
     api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
     if not api_key:
         st.error("API-ключ не настроен. Добавьте GEMINI_API_KEY в настройки Secrets.")
-    else:
-        summary_text = f"""
+        return
+
+    summary_text = f"""
 Объект: {project_name}. Подрядчик: {contractor_name}. Дата: {report_date}.
 Текущий остаток: {current_cash} тг.
 Прогноз по неделям:\n{cf[['Неделя', 'Сумма', 'Расход_прогноз', 'Остаток']].to_string(index=False)}
 Расходы по разделам:\n{cat_summary.to_string(index=False)}
 Найденные аномалии:\n{anomalies[['Неделя', 'Наименование', 'План', 'Факт', 'Отклонение_%']].to_string(index=False) if not anomalies.empty else 'Нет'}
 """
-        prompt = f"""Роль: ты финансовый аналитик строительной подрядной организации. Читатель — руководитель проекта или финдиректор, не специалист по ИИ.
-Данные: результаты расчётов системы в виде таблицы:
+    if mode == "gap":
+        title = "Анализ кассовых разрывов и ликвидности"
+        task_text = "Сфокусируйся на прогнозе остатка денег по неделям: укажи, в какие недели возникает дефицит, на какую сумму и из-за каких платежей."
+    elif mode == "prices":
+        title = "Аудит сметных цен и перерасходов"
+        task_text = "Сфокусируйся на проверке цен: перечисли все позиции с перерасходом относительно сметы, укажи сумму переплаты и что нужно проверить у поставщиков."
+    else:
+        title = "Управленческий план действий по объекту"
+        task_text = "Дай полный управленческий разбор: 1) риск кассового разрыва; 2) главные причины; 3) до 5 конкретных действий по неделям и суммам; 4) позиции для проверки цен."
+
+    prompt = f"""Роль: ты финансовый аналитик строительной подрядной организации. Читатель — руководитель проекта или финдиректор, не специалист по ИИ.
+Данные:
 {summary_text}
 
-Задача:
-1) скажи, есть ли риск кассового разрыва, в какие недели и на какую сумму;
-2) назови 1–3 главные причины;
-3) предложи до 5 действий по приоритету (например, перенести закупку, договориться с поставщиком об отсрочке, ускорить подписание акта), для каждого укажи неделю и сумму;
-4) перечисли аномалии, которые стоит проверить.
+Задача: {task_text}
+Правила: используй только цифры из данных, ничего не придумывай и не пересчитывай; пиши простыми словами, структурированно, до 200 слов."""
 
-Правила: используй только цифры из данных, ничего не придумывай и не пересчитывай; если данных не хватает, так и напиши; если разрывов нет, скажи об этом и назови неделю с минимальным остатком; пиши простыми словами, до 200 слов; формат ответа: «Риск», «Причины», «Что делать», «Проверить». Перед ответом сверь каждую цифру с данными."""
-
-        with st.spinner("AI-аналитик проверяет смету и график платежей..."):
+    with st.spinner("AI-аналитик выполняет проверку..."):
+        try:
             client = genai.Client(api_key=api_key)
             response = client.models.generate_content(
                 model="gemini-2.5-flash",
                 contents=prompt,
                 config=types.GenerateContentConfig(temperature=0.2)
             )
-            with st.container(border=True):
-                st.markdown("**Заключение AI-аналитика**")
-                st.write(response.text)
+            st.session_state["ai_result_title"] = title
+            st.session_state["ai_result_text"] = response.text
+        except Exception as e:
+            st.error(f"Ошибка при обращении к AI: {e}")
+
+if btn_gap:
+    run_gemini_analysis("gap")
+elif btn_prices:
+    run_gemini_analysis("prices")
+elif btn_plan:
+    run_gemini_analysis("plan")
+
+if st.session_state["ai_result_text"]:
+    with st.container(border=True):
+        c_res1, c_res2 = st.columns([5, 1])
+        c_res1.markdown(f"**{st.session_state['ai_result_title']}**")
+        if c_res2.button("Закрыть", use_container_width=True):
+            st.session_state["ai_result_title"] = None
+            st.session_state["ai_result_text"] = None
+            st.rerun()
+        st.write(st.session_state["ai_result_text"])
 
 # --- ВКЛАДКА 2: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ ---
 with tab_cf:
@@ -456,10 +504,10 @@ with tab_cf:
     cf_disp.columns = ["Неделя", "Поступления от заказчика (₸)", "Расходы по объекту (₸)", "Остаток на конец недели (₸)"]
     st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
-# --- ВКЛАДКА 3: ПЕЧАТНАЯ ФОРМА ВЕДОМОСТИ (КАК КС-2 В SMETROOM) ---
+# --- ВКЛАДКА 3: ПЕЧАТНАЯ ФОРМА ВЕДОМОСТИ ---
 with tab_doc:
     with st.container(border=True):
-        st.markdown(f"### СВОДНАЯ ВЕДОМОСТЬ ДОХОДОВ И РАСХОДОВ ПО ОБЪЕКТУ")
+        st.markdown("### СВОДНАЯ ВЕДОМОСТЬ ДОХОДОВ И РАСХОДОВ ПО ОБЪЕКТУ")
         st.write(f"**Объект строительства:** {project_name} | **Подрядчик:** {contractor_name} | **Дата:** {report_date}")
         st.divider()
 
