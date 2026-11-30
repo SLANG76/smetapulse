@@ -277,13 +277,18 @@ def classify_expenses(df):
     return df
 
 # --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА (ДОХОДЫ + РАСХОДЫ) ---
-def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income, show_income_rows=False):
+def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income):
     inc_rows_html = ""
-    if show_income_rows and df_inc is not None and not df_inc.empty:
-        valid_inc = df_inc[df_inc["Сумма"].fillna(0).astype(float) != 0].reset_index(drop=True)
+    if df_inc is not None and not df_inc.empty:
+        valid_inc = df_inc[
+            (df_inc["Сумма"].fillna(0).astype(float) != 0) |
+            (df_inc["Основание платежа"].astype(str).str.strip() != "")
+        ].reset_index(drop=True)
         for idx, i_row in valid_inc.iterrows():
             w_val = int(i_row["Неделя"]) if "Неделя" in i_row and pd.notna(i_row["Неделя"]) else "-"
-            basis = str(i_row["Основание платежа"]) if "Основание платежа" in i_row and pd.notna(i_row["Основание платежа"]) else "Поступление по проекту"
+            basis = str(i_row["Основание платежа"]).strip() if "Основание платежа" in i_row and pd.notna(i_row["Основание платежа"]) else ""
+            if not basis:
+                basis = "Поступление по проекту"
             inc_amt = float(i_row["Сумма"])
             inc_amt_str = f"{inc_amt:,.2f}".replace(",", " ")
             inc_rows_html += (
@@ -461,6 +466,14 @@ if st.session_state.get("do_print"):
     st.session_state["do_print"] = False
     components.html("<script>setTimeout(function(){ window.parent.print(); }, 300);</script>", height=0, width=0)
 
+# --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
+uploaded_file = None
+# Сначала отрисуем верхние карточки, но файл и доходы синхронизируем аккуратно
+if "income_source_sig" not in st.session_state:
+    st.session_state["income_source_sig"] = None
+if "income_editor_df" not in st.session_state:
+    st.session_state["income_editor_df"] = base_i.copy()
+
 # =========================================================
 # 2. РЕКВИЗИТЫ ДОКУМЕНТА И ПАНЕЛЬ AI-ПРОВЕРКИ
 # =========================================================
@@ -477,7 +490,8 @@ with col_doc_meta:
         m4, m5, m6 = st.columns([1.3, 1.3, 1.1])
         customer_name = m4.text_input("Заказчик", value=base_meta["customer"], placeholder="ТОО «Заказчик»")
         executor_name = m5.text_input("Исполнитель", value=base_meta["executor"], placeholder="ТОО «Исполнитель»")
-        total_budget_income = m6.number_input("Бюджет / Доходы (₸)", value=float(base_meta["budget"]), step=100000.0)
+        default_budget = float(st.session_state["income_editor_df"]["Сумма"].fillna(0).sum()) if use_example else float(base_meta["budget"])
+        total_budget_income = m6.number_input("Бюджет / Доходы (₸)", value=default_budget, step=100000.0)
 
 with col_ai:
     with st.container(border=True):
@@ -494,7 +508,6 @@ with col_ai:
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
         b3.button("План действий", on_click=set_ai_mode, args=("plan",), use_container_width=True)
 
-# --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
 if uploaded_file is not None:
     try:
         excel_dict = pd.read_excel(uploaded_file, sheet_name=None)
@@ -518,6 +531,13 @@ if uploaded_file is not None:
             raw_smeta["Неделя"] = 1
         raw_smeta["Неделя"] = raw_smeta["Неделя"].fillna(1).astype(int)
         raw_income["Неделя"] = raw_income["Неделя"].fillna(1).astype(int)
+        if "Сумма" not in raw_income.columns:
+            raw_income["Сумма"] = 0.0
+        raw_income["Сумма"] = raw_income["Сумма"].fillna(0.0).astype(float)
+        if "Основание платежа" not in raw_income.columns:
+            raw_income["Основание платежа"] = "Поступление по договору"
+        raw_income["Основание платежа"] = raw_income["Основание платежа"].fillna("Поступление по договору").astype(str)
+
         raw_smeta = classify_expenses(raw_smeta)
         if "Ед. изм." not in raw_smeta.columns:
             raw_smeta["Ед. изм."] = "компл."
@@ -529,13 +549,18 @@ if uploaded_file is not None:
         if "Факт" not in raw_smeta.columns:
             raw_smeta["Факт"] = raw_smeta["План"]
         df_smeta = raw_smeta
-        df_income = raw_income
-        total_budget_income = float(df_income["Сумма"].sum())
+        df_income = raw_income[["Неделя", "Сумма", "Основание платежа"]].copy()
+        source_sig = f"file:{uploaded_file.name}:{uploaded_file.size}"
     except Exception as e:
         st.error(f"Ошибка чтения Excel-файла: {e}")
         st.stop()
 else:
     df_smeta, df_income = base_s, base_i
+    source_sig = "example" if use_example else "empty"
+
+if st.session_state["income_source_sig"] != source_sig:
+    st.session_state["income_source_sig"] = source_sig
+    st.session_state["income_editor_df"] = df_income[["Неделя", "Сумма", "Основание платежа"]].copy()
 
 # =========================================================
 # МЕСТО ДЛЯ РЕЗУЛЬТАТА AI-ПРОВЕРКИ (СРАЗУ ПОД КНОПКАМИ)
@@ -543,7 +568,7 @@ else:
 ai_slot = st.container()
 
 # =========================================================
-# 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
+# 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ И ДОХОДОВ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 # =========================================================
 tab_blank, tab_edit, tab_cf = st.tabs([
     "Бланк сметы № 1-СМ",
@@ -553,6 +578,7 @@ tab_blank, tab_edit, tab_cf = st.tabs([
 
 with tab_edit:
     with st.container(border=True):
+        st.markdown("#### Расходы по смете")
         st.caption("Меняйте количество, плановую цену и фактические оплаты прямо в таблице — бланк и прогнозы пересчитаются сразу.")
         edited_df = st.data_editor(
             df_smeta[["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "Цена", "Факт"]],
@@ -569,6 +595,37 @@ with tab_edit:
                 "Факт": st.column_config.NumberColumn("Факт оплат, ₸", format="%.2f", step=10000.0),
             }
         )
+
+    with st.container(border=True):
+        st.markdown("#### Доходы и поступления")
+        st.caption("Добавляйте и редактируйте поступления по неделям — они автоматически попадут в бланк сметы и платёжный календарь.")
+        edited_income_df = st.data_editor(
+            st.session_state["income_editor_df"],
+            use_container_width=True,
+            hide_index=True,
+            num_rows="dynamic",
+            key="income_table_editor",
+            column_config={
+                "Неделя": st.column_config.NumberColumn("Нед.", min_value=1, max_value=52, step=1, width="small"),
+                "Сумма": st.column_config.NumberColumn("Сумма поступления, ₸", format="%.2f", step=100000.0),
+                "Основание платежа": st.column_config.TextColumn("Основание платежа / источник", width="large"),
+            }
+        )
+        st.session_state["income_editor_df"] = edited_income_df.copy()
+
+# --- ПРИВЕДЕНИЕ ДОХОДОВ И РАСЧЁТ ИТОГОВЫХ ДОХОДОВ ---
+active_income = st.session_state["income_editor_df"].copy()
+if active_income.empty:
+    active_income = pd.DataFrame([[1, 0.0, "Поступление по договору"]], columns=["Неделя", "Сумма", "Основание платежа"])
+active_income["Неделя"] = active_income["Неделя"].fillna(1).astype(int)
+active_income["Сумма"] = active_income["Сумма"].fillna(0.0).astype(float)
+active_income["Основание платежа"] = active_income["Основание платежа"].fillna("Поступление по договору").astype(str)
+
+income_sum_from_table = float(active_income["Сумма"].sum())
+if use_example or uploaded_file is not None or income_sum_from_table > 0:
+    effective_income = income_sum_from_table
+else:
+    effective_income = float(total_budget_income)
 
 # --- РАСЧЁТЫ ПО АКТУАЛЬНОЙ ТАБЛИЦЕ ---
 active_smeta = edited_df.dropna(subset=["Наименование"]).copy()
@@ -587,13 +644,15 @@ active_smeta["Отклонение_%"] = np.where(
 active_smeta["Расход_прогноз"] = np.where(active_smeta["Факт"] > 0, active_smeta["Факт"], active_smeta["План"])
 
 weekly_exp = active_smeta.groupby("Неделя")["Расход_прогноз"].sum().reset_index()
-if use_example or uploaded_file is not None:
-    cf = pd.merge(df_income[["Неделя", "Сумма"]], weekly_exp, on="Неделя", how="outer").fillna(0).sort_values("Неделя")
+weekly_inc = active_income.groupby("Неделя")["Сумма"].sum().reset_index()
+
+if use_example or uploaded_file is not None or income_sum_from_table > 0:
+    cf = pd.merge(weekly_inc, weekly_exp, on="Неделя", how="outer").fillna(0).sort_values("Неделя")
 else:
     cf = weekly_exp.copy()
     cf["Сумма"] = 0.0
     if not cf.empty:
-        cf.loc[cf.index[0], "Сумма"] = float(total_budget_income)
+        cf.loc[cf.index[0], "Сумма"] = float(effective_income)
 
 balances = []
 bal = current_cash
@@ -615,8 +674,8 @@ else:
     anomalies = fact_only[fact_only["Отклонение_%"] > 15]
 
 total_exp_val = float(active_smeta["План"].sum())
-net_profit_val = round(float(total_budget_income) - total_exp_val, 2)
-margin_pct_val = round((net_profit_val / float(total_budget_income) * 100), 1) if float(total_budget_income) > 0 else 0.0
+net_profit_val = round(float(effective_income) - total_exp_val, 2)
+margin_pct_val = round((net_profit_val / float(effective_income) * 100), 1) if float(effective_income) > 0 else 0.0
 
 def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
@@ -639,15 +698,15 @@ if st.session_state["ai_mode"] is not None:
             h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
 
             has_items = active_smeta["Наименование"].astype(str).str.strip().ne("").any()
-            if not has_items and total_budget_income == 0:
-                st.info("Смета пока пустая. Заполните статьи затрат во вкладке «Редактор статей затрат», загрузите файл Excel или включите переключатель «Использовать пример» вверху.")
+            if not has_items and effective_income == 0:
+                st.info("Смета пока пустая. Заполните статьи затрат и доходов во вкладке «Редактор статей затрат», загрузите файл Excel или включите переключатель «Использовать пример» вверху.")
             else:
                 if mode == "gap":
                     if not gap_rows.empty:
                         st.error(f"**Обнаружен кассовый разрыв** на неделях: **{gap_weeks_str}**. Максимальная нехватка средств составит **{fmt(abs(min_balance))}**.")
                     else:
                         st.success(f"**Кассовых разрывов не обнаружено.** Минимальный остаток на счёте составит **{fmt(min_balance)}**.")
-                    st.write(f"• Стартовый остаток: **{fmt(current_cash)}** | Поступления: **{fmt(cf['Сумма'].sum() if 'Сумма' in cf.columns else total_budget_income)}** | Прогноз расходов: **{fmt(active_smeta['Расход_прогноз'].sum())}**.")
+                    st.write(f"• Стартовый остаток: **{fmt(current_cash)}** | Поступления: **{fmt(cf['Сумма'].sum() if 'Сумма' in cf.columns else effective_income)}** | Прогноз расходов: **{fmt(active_smeta['Расход_прогноз'].sum())}**.")
 
                 elif mode == "prices":
                     if not anomalies.empty:
@@ -661,7 +720,7 @@ if st.session_state["ai_mode"] is not None:
                 elif mode == "plan":
                     st.info(
                         f"**1. Риск кассового разрыва:** {'Нехватка средств на неделях ' + gap_weeks_str + ' (дефицит ' + fmt(abs(min_balance)) + ').' if not gap_rows.empty else 'Дефицита средств нет, мин. остаток ' + fmt(min_balance) + '.'}\n\n"
-                        f"**2. Экономика проекта:** Доходы **{fmt(total_budget_income)}**, расходы по смете **{fmt(total_exp_val)}**, прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
+                        f"**2. Экономика проекта:** Доходы **{fmt(effective_income)}**, расходы по смете **{fmt(total_exp_val)}**, прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
                         f"**3. Что сделать в первую очередь:**\n"
                         f"- Проверить счета подрядчиков по статьям с перерасходом ({len(anomalies)} поз. выше сметы).\n"
                         f"- Согласовать с заказчиком график авансирования под пиковые недели затрат.\n"
@@ -674,7 +733,7 @@ if st.session_state["ai_mode"] is not None:
                         client = genai.Client(api_key=api_key)
                         prompt = (
                             f"Кратко (3-4 предложения) прокомментируй как финансовый директор смету №{doc_num}: "
-                            f"доходы {total_budget_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
+                            f"доходы {effective_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
                             f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
                         )
                         resp = client.models.generate_content(
@@ -695,9 +754,8 @@ with tab_blank:
         customer=customer_name,
         executor=executor_name,
         df_items=active_smeta,
-        df_inc=df_income,
-        total_income=total_budget_income,
-        show_income_rows=(use_example or uploaded_file is not None)
+        df_inc=active_income,
+        total_income=effective_income
     )
 
     full_standalone_html = (
