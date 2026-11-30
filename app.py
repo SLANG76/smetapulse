@@ -278,7 +278,6 @@ def classify_expenses(df):
 
 # --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА (ДОХОДЫ + РАСХОДЫ) ---
 def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income, show_income_rows=False):
-    # 1. Блок доходов / поступлений
     inc_rows_html = ""
     if show_income_rows and df_inc is not None and not df_inc.empty:
         valid_inc = df_inc[df_inc["Сумма"].fillna(0).astype(float) != 0].reset_index(drop=True)
@@ -306,7 +305,6 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
             f'</tr>'
         )
 
-    # 2. Блок расходов
     rows_html = ""
     total_expenses = 0.0
     valid_items = df_items[df_items["Наименование"].astype(str).str.strip() != ""].reset_index(drop=True)
@@ -496,22 +494,37 @@ with col_ai:
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
         b3.button("План действий", on_click=set_ai_mode, args=("plan",), use_container_width=True)
 
-# --- ЧТЕНИЕ ДАННЫХ ---
+# --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
 if uploaded_file is not None:
     try:
-        raw_smeta = pd.read_excel(uploaded_file, sheet_name="Смета").dropna(subset=["Наименование"]).copy()
-        raw_income = pd.read_excel(uploaded_file, sheet_name="Поступления").dropna(subset=["Неделя"]).copy()
+        excel_dict = pd.read_excel(uploaded_file, sheet_name=None)
+        if "Поступления" not in excel_dict:
+            raise ValueError("В файле отсутствует лист «Поступления».")
+        raw_income = excel_dict["Поступления"].dropna(subset=["Неделя"]).copy()
+
+        expense_sheets = []
+        for sheet_name, sheet_df in excel_dict.items():
+            if sheet_name != "Поступления" and "Наименование" in sheet_df.columns:
+                cleaned_sheet = sheet_df.dropna(subset=["Наименование"]).copy()
+                if not cleaned_sheet.empty:
+                    expense_sheets.append(cleaned_sheet)
+
+        if not expense_sheets:
+            raise ValueError("Не найдено ни одного заполненного листа со статьями затрат («Наименование»).")
+
+        raw_smeta = pd.concat(expense_sheets, ignore_index=True)
+
         if "Неделя" not in raw_smeta.columns:
             raw_smeta["Неделя"] = 1
-        raw_smeta["Неделя"] = raw_smeta["Неделя"].astype(int)
-        raw_income["Неделя"] = raw_income["Неделя"].astype(int)
+        raw_smeta["Неделя"] = raw_smeta["Неделя"].fillna(1).astype(int)
+        raw_income["Неделя"] = raw_income["Неделя"].fillna(1).astype(int)
         raw_smeta = classify_expenses(raw_smeta)
         if "Ед. изм." not in raw_smeta.columns:
             raw_smeta["Ед. изм."] = "компл."
         if "Кол-во" not in raw_smeta.columns:
             raw_smeta["Кол-во"] = 1.0
         if "Цена" not in raw_smeta.columns:
-            raw_smeta["Цена"] = raw_smeta["План"] / raw_smeta["Кол-во"]
+            raw_smeta["Цена"] = np.where(raw_smeta["Кол-во"] != 0, raw_smeta["План"] / raw_smeta["Кол-во"], 0.0)
         raw_smeta["План"] = raw_smeta["Кол-во"] * raw_smeta["Цена"]
         if "Факт" not in raw_smeta.columns:
             raw_smeta["Факт"] = raw_smeta["План"]
