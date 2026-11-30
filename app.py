@@ -466,9 +466,6 @@ if st.session_state.get("do_print"):
     st.session_state["do_print"] = False
     components.html("<script>setTimeout(function(){ window.parent.print(); }, 300);</script>", height=0, width=0)
 
-# --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
-uploaded_file = None
-# Сначала отрисуем верхние карточки, но файл и доходы синхронизируем аккуратно
 if "income_source_sig" not in st.session_state:
     st.session_state["income_source_sig"] = None
 if "income_editor_df" not in st.session_state:
@@ -490,8 +487,7 @@ with col_doc_meta:
         m4, m5, m6 = st.columns([1.3, 1.3, 1.1])
         customer_name = m4.text_input("Заказчик", value=base_meta["customer"], placeholder="ТОО «Заказчик»")
         executor_name = m5.text_input("Исполнитель", value=base_meta["executor"], placeholder="ТОО «Исполнитель»")
-        default_budget = float(st.session_state["income_editor_df"]["Сумма"].fillna(0).sum()) if use_example else float(base_meta["budget"])
-        total_budget_income = m6.number_input("Бюджет / Доходы (₸)", value=default_budget, step=100000.0)
+        budget_slot = m6.empty()
 
 with col_ai:
     with st.container(border=True):
@@ -508,6 +504,7 @@ with col_ai:
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
         b3.button("План действий", on_click=set_ai_mode, args=("plan",), use_container_width=True)
 
+# --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
 if uploaded_file is not None:
     try:
         excel_dict = pd.read_excel(uploaded_file, sheet_name=None)
@@ -562,6 +559,25 @@ if st.session_state["income_source_sig"] != source_sig:
     st.session_state["income_source_sig"] = source_sig
     st.session_state["income_editor_df"] = df_income[["Неделя", "Сумма", "Основание платежа"]].copy()
 
+# --- СИНХРОНИЗАЦИЯ ПОЛЯ «БЮДЖЕТ / ДОХОДЫ» С ТАБЛИЦЕЙ ДОХОДОВ ---
+current_income_sum = float(st.session_state["income_editor_df"]["Сумма"].fillna(0.0).sum())
+auto_sync_income = use_example or (uploaded_file is not None) or (current_income_sum > 0)
+
+if auto_sync_income:
+    total_budget_income = budget_slot.number_input(
+        "Бюджет / Доходы (₸)",
+        value=current_income_sum,
+        step=100000.0,
+        key=f"budget_auto_{current_income_sum}"
+    )
+else:
+    total_budget_income = budget_slot.number_input(
+        "Бюджет / Доходы (₸)",
+        value=float(base_meta["budget"]),
+        step=100000.0,
+        key="budget_manual"
+    )
+
 # =========================================================
 # МЕСТО ДЛЯ РЕЗУЛЬТАТА AI-ПРОВЕРКИ (СРАЗУ ПОД КНОПКАМИ)
 # =========================================================
@@ -598,7 +614,7 @@ with tab_edit:
 
     with st.container(border=True):
         st.markdown("#### Доходы и поступления")
-        st.caption("Добавляйте и редактируйте поступления по неделям — они автоматически попадут в бланк сметы и платёжный календарь.")
+        st.caption("Добавляйте и редактируйте поступления по неделям — сумма автоматически подтянется в «Бюджет / Доходы (₸)», бланк сметы и платёжный календарь.")
         edited_income_df = st.data_editor(
             st.session_state["income_editor_df"],
             use_container_width=True,
