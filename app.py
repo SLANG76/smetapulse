@@ -276,8 +276,37 @@ def classify_expenses(df):
     df["Раздел"] = clf.predict(vec.transform(df["Наименование"].astype(str)))
     return df
 
-# --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА ---
-def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, total_income):
+# --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА (ДОХОДЫ + РАСХОДЫ) ---
+def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income, show_income_rows=False):
+    # 1. Блок доходов / поступлений
+    inc_rows_html = ""
+    if show_income_rows and df_inc is not None and not df_inc.empty:
+        valid_inc = df_inc[df_inc["Сумма"].fillna(0).astype(float) != 0].reset_index(drop=True)
+        for idx, i_row in valid_inc.iterrows():
+            w_val = int(i_row["Неделя"]) if "Неделя" in i_row and pd.notna(i_row["Неделя"]) else "-"
+            basis = str(i_row["Основание платежа"]) if "Основание платежа" in i_row and pd.notna(i_row["Основание платежа"]) else "Поступление по проекту"
+            inc_amt = float(i_row["Сумма"])
+            inc_amt_str = f"{inc_amt:,.2f}".replace(",", " ")
+            inc_rows_html += (
+                f'<tr>'
+                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:left;">{basis}</td>'
+                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">Нед. {w_val}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">{inc_amt_str}</td>'
+                f'</tr>'
+            )
+
+    if not inc_rows_html:
+        inc_rows_html = (
+            f'<tr>'
+            f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">1</td>'
+            f'<td style="border:1px solid #000; padding:8px 12px; text-align:left;">Общий бюджет / планируемые доходы по проекту</td>'
+            f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">—</td>'
+            f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">{f"{float(total_income):,.2f}".replace(",", " ")}</td>'
+            f'</tr>'
+        )
+
+    # 2. Блок расходов
     rows_html = ""
     total_expenses = 0.0
     valid_items = df_items[df_items["Наименование"].astype(str).str.strip() != ""].reset_index(drop=True)
@@ -335,6 +364,25 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         f'</div>'
         f'<div style="margin-bottom:8px;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
         f'<div style="margin-bottom:22px;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
+        f'<div style="font-weight:700; font-size:15.5px; margin-bottom:8px;">I. Доходы и поступления</div>'
+        f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:14.5px;">'
+        f'<thead>'
+        f'<tr style="background:#f1f5f9;">'
+        f'<th style="border:1px solid #000; padding:9px; width:50px; text-align:center;">№</th>'
+        f'<th style="border:1px solid #000; padding:9px; text-align:center;">Источник / основание поступления</th>'
+        f'<th style="border:1px solid #000; padding:9px; width:110px; text-align:center;">Срок</th>'
+        f'<th style="border:1px solid #000; padding:9px; width:165px; text-align:center;">Сумма, ₸</th>'
+        f'</tr>'
+        f'</thead>'
+        f'<tbody>'
+        f'{inc_rows_html}'
+        f'<tr>'
+        f'<td colspan="3" style="border:1px solid #000; padding:9px 14px; text-align:right; font-weight:700;">ИТОГО ДОХОДЫ:</td>'
+        f'<td style="border:1px solid #000; padding:9px 12px; text-align:right; font-weight:700;">{inc_str}</td>'
+        f'</tr>'
+        f'</tbody>'
+        f'</table>'
+        f'<div style="font-weight:700; font-size:15.5px; margin-bottom:8px;">II. Расходы по смете</div>'
         f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:14.5px;">'
         f'<thead>'
         f'<tr style="background:#f1f5f9;">'
@@ -634,7 +682,9 @@ with tab_blank:
         customer=customer_name,
         executor=executor_name,
         df_items=active_smeta,
-        total_income=total_budget_income
+        df_inc=df_income,
+        total_income=total_budget_income,
+        show_income_rows=(use_example or uploaded_file is not None)
     )
 
     full_standalone_html = (
