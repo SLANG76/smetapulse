@@ -22,18 +22,18 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- СТИЛИ: ТЁМНЫЕ ТОЛЬКО БОКОВЫЕ ПОЛЯ, ЦЕНТР ОСТАЁТСЯ СВЕТЛЫМ КАК БЫЛ ---
+# --- СТИЛИ: ТЁМНЫЕ БОКОВЫЕ ПОЛЯ И ЧИСТО БЕЛАЯ ЦЕНТРАЛЬНАЯ ЧАСТЬ ---
 st.markdown("""
 <style>
-[data-testid="stAppViewContainer"] {
-    background: 
-        linear-gradient(180deg, #E2E8F0 0%, #EDF2F7 100%) center / 1680px 100% no-repeat,
-        #94A3B8 !important;
+[data-testid="stAppViewContainer"],
+.stApp {
+    background-color: #94A3B8 !important;
 }
 [data-testid="stMain"] {
     background: transparent !important;
 }
 .block-container {
+    background-color: #FFFFFF !important;
     padding-top: 1.5rem;
     padding-bottom: 3rem;
     padding-left: 2.5rem;
@@ -71,8 +71,12 @@ footer {
     }
 }
 @media print {
-    [data-testid="stAppViewContainer"] {
+    [data-testid="stAppViewContainer"],
+    .stApp {
         background: #FFFFFF !important;
+    }
+    .block-container {
+        padding: 0 !important;
     }
     body * {
         visibility: hidden;
@@ -763,7 +767,6 @@ with tab_cf:
                         textposition="outside"
                     ))
 
-                # Подсветка зоны кассового разрыва (ниже нуля)
                 min_y = min(0, cf["Остаток"].min())
                 if min_y < 0 and chart_type != "Водопад (Cash Flow Waterfall)":
                     fig_cf.add_hrect(
