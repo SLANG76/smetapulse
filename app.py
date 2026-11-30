@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
+import plotly.express as px
 import streamlit as st
 import streamlit.components.v1 as components
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -21,15 +22,36 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- СТИЛИ ИНТЕРФЕЙСА И ПЕЧАТИ ЛИСТА А4 ---
+# --- СТИЛИ: ШИРОКИЙ МАКЕТ, КОНТРАСТНЫЙ ФОН ПО БОКАМ, КРУПНЫЙ ШРИФТ И ЧИСТАЯ ПЕЧАТЬ ---
 st.markdown("""
 <style>
+[data-testid="stAppViewContainer"] {
+    background: linear-gradient(180deg, #E2E8F0 0%, #EDF2F7 100%);
+}
+[data-testid="stMain"] {
+    background: transparent;
+}
 .block-container {
     padding-top: 1.5rem;
     padding-bottom: 3rem;
-    padding-left: 2rem;
-    padding-right: 2rem;
-    max-width: 1280px;
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+    max-width: 1680px !important;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+    padding: 0.35rem !important;
+}
+html, body, [class*="css"] {
+    font-size: 16px;
+}
+button[data-baseweb="tab"] {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    padding: 10px 20px !important;
 }
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
@@ -47,6 +69,9 @@ footer {
     }
 }
 @media print {
+    [data-testid="stAppViewContainer"] {
+        background: #FFFFFF !important;
+    }
     body * {
         visibility: hidden;
     }
@@ -254,7 +279,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     if valid_items.empty:
         rows_html = (
             '<tr>'
-            '<td colspan="6" style="border:1px solid #000; padding:14px; text-align:center; color:#64748b;">'
+            '<td colspan="6" style="border:1px solid #000; padding:18px; text-align:center; color:#64748b; font-size:14px;">'
             'Добавьте статьи затрат во вкладке «Редактор статей затрат», загрузите Excel или включите «Использовать пример»'
             '</td>'
             '</tr>'
@@ -270,12 +295,12 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
             sum_str = f"{row_sum:,.2f}".replace(",", " ")
             rows_html += (
                 f'<tr>'
-                f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{idx + 1}</td>'
-                f'<td style="border:1px solid #000; padding:7px 10px; text-align:left;">{row["Наименование"]}</td>'
-                f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{row["Ед. изм."]}</td>'
-                f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{qty_str}</td>'
-                f'<td style="border:1px solid #000; padding:7px 10px; text-align:right;">{price_str}</td>'
-                f'<td style="border:1px solid #000; padding:7px 10px; text-align:right; font-weight:700;">{sum_str}</td>'
+                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:9px 12px; text-align:left;">{row["Наименование"]}</td>'
+                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{row["Ед. изм."]}</td>'
+                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{qty_str}</td>'
+                f'<td style="border:1px solid #000; padding:9px 12px; text-align:right;">{price_str}</td>'
+                f'<td style="border:1px solid #000; padding:9px 12px; text-align:right; font-weight:700;">{sum_str}</td>'
                 f'</tr>'
             )
 
@@ -293,49 +318,50 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     disp_executor = executor if executor.strip() else "_______________________________"
 
     html = (
-        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; '
-        f'padding:36px 40px; color:#000000; font-family:Arial, Helvetica, sans-serif; font-size:13.5px; line-height:1.45;">'
-        f'<div style="text-align:center; font-size:18px; font-weight:700; margin-bottom:6px;">'
+        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
+        f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
+        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
+        f'<div style="text-align:center; font-size:21px; font-weight:700; margin-bottom:8px;">'
         f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{doc_num}</u>'
         f'</div>'
-        f'<div style="text-align:center; font-size:13.5px; margin-bottom:22px;">'
+        f'<div style="text-align:center; font-size:15px; margin-bottom:26px;">'
         f'по проекту: «<u><b>{disp_project}</b></u>» от «<u>{doc_date}</u>» г.'
         f'</div>'
-        f'<div style="margin-bottom:6px;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
-        f'<div style="margin-bottom:18px;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
-        f'<table style="width:100%; border-collapse:collapse; margin-bottom:18px; font-size:13px;">'
+        f'<div style="margin-bottom:8px;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
+        f'<div style="margin-bottom:22px;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
+        f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:14.5px;">'
         f'<thead>'
-        f'<tr style="background:#f8fafc;">'
-        f'<th style="border:1px solid #000; padding:8px; width:44px; text-align:center;">№</th>'
-        f'<th style="border:1px solid #000; padding:8px; text-align:center;">Наименование статьи затрат</th>'
-        f'<th style="border:1px solid #000; padding:8px; width:85px; text-align:center;">Ед. изм.</th>'
-        f'<th style="border:1px solid #000; padding:8px; width:75px; text-align:center;">Кол-во</th>'
-        f'<th style="border:1px solid #000; padding:8px; width:130px; text-align:center;">Цена, ₸</th>'
-        f'<th style="border:1px solid #000; padding:8px; width:145px; text-align:center;">Сумма, ₸</th>'
+        f'<tr style="background:#f1f5f9;">'
+        f'<th style="border:1px solid #000; padding:10px; width:50px; text-align:center;">№</th>'
+        f'<th style="border:1px solid #000; padding:10px; text-align:center;">Наименование статьи затрат</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:95px; text-align:center;">Ед. изм.</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:85px; text-align:center;">Кол-во</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:145px; text-align:center;">Цена, ₸</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:165px; text-align:center;">Сумма, ₸</th>'
         f'</tr>'
         f'</thead>'
         f'<tbody>'
         f'{rows_html}'
         f'<tr>'
-        f'<td colspan="5" style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">ИТОГО РАСХОДЫ:</td>'
-        f'<td style="border:1px solid #000; padding:8px 10px; text-align:right; font-weight:700;">{exp_str}</td>'
+        f'<td colspan="5" style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700;">ИТОГО РАСХОДЫ:</td>'
+        f'<td style="border:1px solid #000; padding:10px 12px; text-align:right; font-weight:700;">{exp_str}</td>'
         f'</tr>'
         f'</tbody>'
         f'</table>'
-        f'<div style="border:1px solid #000; padding:16px 20px; margin-bottom:32px; font-size:13.5px;">'
-        f'<div style="margin-bottom:8px;"><b>Общий бюджет / Доходы:</b> {inc_str} ₸</div>'
-        f'<div style="margin-bottom:8px;"><b>Итого затраты:</b> {exp_str} ₸</div>'
-        f'<div style="margin-bottom:8px; color:{profit_color}; font-weight:700;">'
+        f'<div style="border:1px solid #000; padding:20px 24px; margin-bottom:36px; font-size:15px; background:#fafafa;">'
+        f'<div style="margin-bottom:10px;"><b>Общий бюджет / Доходы:</b> {inc_str} ₸</div>'
+        f'<div style="margin-bottom:10px;"><b>Итого затраты:</b> {exp_str} ₸</div>'
+        f'<div style="margin-bottom:10px; color:{profit_color}; font-weight:700; font-size:16px;">'
         f'Планируемая чистая прибыль (Маржа {margin}%): {prof_str} ₸'
         f'</div>'
         f'<div><b>Прибыль прописью:</b> <i>{profit_words}</i></div>'
         f'</div>'
-        f'<table style="width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px;">'
+        f'<table style="width:100%; border-collapse:collapse; font-size:15px; margin-top:12px;">'
         f'<tr>'
-        f'<td style="width:50%; vertical-align:top; padding-right:16px;">'
+        f'<td style="width:50%; vertical-align:top; padding-right:20px;">'
         f'Смету составил (Исполнитель): ______________ / <u>{disp_executor}</u>'
         f'</td>'
-        f'<td style="width:50%; vertical-align:top; padding-left:16px;">'
+        f'<td style="width:50%; vertical-align:top; padding-left:20px;">'
         f'Смету утвердил (Заказчик): ______________ / <u>{disp_customer}</u><br><br>'
         f'<b>М.П.</b>'
         f'</td>'
@@ -352,37 +378,36 @@ def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
 
 # =========================================================
-# 1. ВЕРХНЯЯ ПАНЕЛЬ (ПО УМОЛЧАНИЮ ЧИСТЫЙ БЛАНК, ПРИМЕР ПО ПЕРЕКЛЮЧАТЕЛЮ)
+# 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
 # =========================================================
-top_l, top_toggle, top_dl, top_print = st.columns([2.3, 1.3, 1.0, 0.8], vertical_alignment="center")
-with top_l:
-    st.markdown("### СметаПульс")
-    st.caption("Смета доходов и расходов, контроль цен и прогноз кассовых разрывов")
+with st.container(border=True):
+    top_l, top_toggle, top_dl, top_print = st.columns([2.5, 1.2, 1.0, 0.8], vertical_alignment="center")
+    with top_l:
+        st.markdown("## СметаПульс")
+        st.caption("Смета доходов и расходов, контроль цен и прогноз кассовых разрывов")
 
-with top_toggle:
-    use_example = st.toggle("Использовать пример", value=False)
+    with top_toggle:
+        use_example = st.toggle("Использовать пример", value=False)
 
-ex_s, ex_i, ex_meta = get_example_data()
-base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
+    ex_s, ex_i, ex_meta = get_example_data()
+    base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
 
-with top_dl:
-    st.download_button(
-        label="Шаблон Excel",
-        data=create_excel_template(ex_s, ex_i),
-        file_name="Shablon_Smeta.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True
-    )
+    with top_dl:
+        st.download_button(
+            label="Шаблон Excel",
+            data=create_excel_template(ex_s, ex_i),
+            file_name="Shablon_Smeta.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True
+        )
 
-with top_print:
-    if st.button("Печать", type="primary", use_container_width=True):
-        st.session_state["do_print"] = True
+    with top_print:
+        if st.button("Печать", type="primary", use_container_width=True):
+            st.session_state["do_print"] = True
 
 if st.session_state.get("do_print"):
     st.session_state["do_print"] = False
     components.html("<script>setTimeout(function(){ window.parent.print(); }, 300);</script>", height=0, width=0)
-
-st.divider()
 
 # =========================================================
 # 2. РЕКВИЗИТЫ ДОКУМЕНТА И ПАНЕЛЬ AI-ПРОВЕРКИ
@@ -391,7 +416,7 @@ col_doc_meta, col_ai = st.columns([1.35, 1])
 
 with col_doc_meta:
     with st.container(border=True):
-        st.markdown("**Реквизиты документа**")
+        st.markdown("#### Реквизиты документа")
         m1, m2, m3 = st.columns([0.8, 2.2, 1])
         doc_num = m1.text_input("Номер №", value=base_meta["doc_num"])
         project_name = m2.text_input("Наименование проекта", value=base_meta["project"], placeholder="Введите название проекта...")
@@ -404,7 +429,7 @@ with col_doc_meta:
 
 with col_ai:
     with st.container(border=True):
-        st.markdown("**Файл сметы и AI-проверка**")
+        st.markdown("#### Файл сметы и AI-проверка")
         uploaded_file = st.file_uploader(
             "Загрузить смету (.xlsx)",
             type=["xlsx"],
@@ -460,22 +485,23 @@ tab_blank, tab_edit, tab_cf = st.tabs([
 ])
 
 with tab_edit:
-    st.caption("Меняйте количество, плановую цену и фактические оплаты прямо в таблице — бланк и прогнозы пересчитаются сразу.")
-    edited_df = st.data_editor(
-        df_smeta[["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "Цена", "Факт"]],
-        use_container_width=True,
-        hide_index=True,
-        num_rows="dynamic",
-        column_config={
-            "Неделя": st.column_config.NumberColumn("Нед.", min_value=1, max_value=52, step=1, width="small"),
-            "Раздел": st.column_config.SelectboxColumn("Раздел", options=["Материалы", "Зарплата", "Техника", "Подрядчики", "Налоги", "Инфраструктура", "Лицензии", "Маркетинг"], width="medium"),
-            "Наименование": st.column_config.TextColumn("Наименование статьи затрат", width="large"),
-            "Ед. изм.": st.column_config.TextColumn("Ед. изм.", width="small"),
-            "Кол-во": st.column_config.NumberColumn("Кол-во", format="%.1f", step=1.0, width="small"),
-            "Цена": st.column_config.NumberColumn("Цена по смете, ₸", format="%.2f", step=10000.0),
-            "Факт": st.column_config.NumberColumn("Факт оплат, ₸", format="%.2f", step=10000.0),
-        }
-    )
+    with st.container(border=True):
+        st.caption("Меняйте количество, плановую цену и фактические оплаты прямо в таблице — бланк и прогнозы пересчитаются сразу.")
+        edited_df = st.data_editor(
+            df_smeta[["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "Цена", "Факт"]],
+            use_container_width=True,
+            hide_index=True,
+            num_rows="dynamic",
+            column_config={
+                "Неделя": st.column_config.NumberColumn("Нед.", min_value=1, max_value=52, step=1, width="small"),
+                "Раздел": st.column_config.SelectboxColumn("Раздел", options=["Материалы", "Зарплата", "Техника", "Подрядчики", "Налоги", "Инфраструктура", "Лицензии", "Маркетинг"], width="medium"),
+                "Наименование": st.column_config.TextColumn("Наименование статьи затрат", width="large"),
+                "Ед. изм.": st.column_config.TextColumn("Ед. изм.", width="small"),
+                "Кол-во": st.column_config.NumberColumn("Кол-во", format="%.1f", step=1.0, width="small"),
+                "Цена": st.column_config.NumberColumn("Цена по смете, ₸", format="%.2f", step=10000.0),
+                "Факт": st.column_config.NumberColumn("Факт оплат, ₸", format="%.2f", step=10000.0),
+            }
+        )
 
 # --- РАСЧЁТЫ ПО АКТУАЛЬНОЙ ТАБЛИЦЕ ---
 active_smeta = edited_df.dropna(subset=["Наименование"]).copy()
@@ -529,7 +555,7 @@ def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
 
 # =========================================================
-# ВЫВОД РЕЗУЛЬТАТА AI-ПРОВЕРКИ В ВЕРХНИЙ СЛОТ (СРАЗУ ПОД КНОПКАМИ)
+# ВЫВОД РЕЗУЛЬТАТА AI-ПРОВЕРКИ (СРАЗУ ПОД КНОПКАМИ)
 # =========================================================
 if st.session_state["ai_mode"] is not None:
     mode = st.session_state["ai_mode"]
@@ -613,7 +639,7 @@ with tab_blank:
         '<script>window.onload = function(){ window.print(); };</script>'
         '</body></html>'
     )
-    _, dl_col = st.columns([4.2, 1.3])
+    _, dl_col = st.columns([4.5, 1.2])
     dl_col.download_button(
         label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
@@ -624,7 +650,7 @@ with tab_blank:
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
-# --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ ---
+# --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ С ВЫБОРОМ ПОДХОДЯЩЕГО ТИПА ГРАФИКА ---
 with tab_cf:
     if not gap_rows.empty:
         st.error(f"Прогнозируется кассовый разрыв на неделях: {gap_weeks_str}. Нехватка средств составит {fmt(abs(min_balance))}.")
@@ -632,28 +658,184 @@ with tab_cf:
         st.success("Денежный поток сбалансирован: кассовых разрывов не ожидается.")
 
     if "Неделя" in cf.columns and not cf.empty:
-        colors = ["#DC2626" if val < 0 else "#047857" for val in cf["Остаток"]]
-        fig_cf = go.Figure()
-        fig_cf.add_trace(go.Bar(
-            x=[f"Нед. {int(w)}" for w in cf["Неделя"]],
-            y=cf["Остаток"],
-            marker_color=colors,
-            text=[f"{val:,.0f}".replace(",", " ") for val in cf["Остаток"]],
-            textposition="outside",
-            width=0.45
-        ))
-        fig_cf.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
-        fig_cf.update_layout(
-            title="Прогноз остатка денежных средств по неделям (₸)",
-            yaxis_title="",
-            height=350,
-            margin=dict(t=45, b=15, l=15, r=15)
-        )
-        st.plotly_chart(fig_cf, use_container_width=True, config={"displayModeBar": False})
+        g_col1, g_col2 = st.columns([1.65, 1])
 
-        cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
-        cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
-        st.dataframe(cf_disp, use_container_width=True, hide_index=True)
+        with g_col1:
+            with st.container(border=True):
+                chart_type = st.radio(
+                    "Тип финансового графика",
+                    [
+                        "Комбинированный (Потоки + Остаток)",
+                        "Столбчатый (Остаток по неделям)",
+                        "Линейный с заливкой (Динамика баланса)",
+                        "Водопад (Cash Flow Waterfall)"
+                    ],
+                    horizontal=True
+                )
+
+                weeks_labels = [f"Неделя {int(w)}" for w in cf["Неделя"]]
+                fig_cf = go.Figure()
+
+                if chart_type == "Комбинированный (Потоки + Остаток)":
+                    fig_cf.add_trace(go.Bar(
+                        name="Поступления (₸)",
+                        x=weeks_labels,
+                        y=cf["Сумма"],
+                        marker_color="#10B981",
+                        opacity=0.85
+                    ))
+                    fig_cf.add_trace(go.Bar(
+                        name="Расходы (₸)",
+                        x=weeks_labels,
+                        y=cf["Расход_прогноз"],
+                        marker_color="#F59E0B",
+                        opacity=0.85
+                    ))
+                    line_colors = ["#DC2626" if v < 0 else "#1D4ED8" for v in cf["Остаток"]]
+                    fig_cf.add_trace(go.Scatter(
+                        name="Остаток на счёте (₸)",
+                        x=weeks_labels,
+                        y=cf["Остаток"],
+                        mode="lines+markers+text",
+                        line=dict(color="#1E3A8A", width=3.5),
+                        marker=dict(size=11, color=line_colors, line=dict(width=2, color="#FFFFFF")),
+                        text=[f"{v:,.0f}".replace(",", " ") for v in cf["Остаток"]],
+                        textposition="top center",
+                        textfont=dict(size=12, color="#0F172A")
+                    ))
+                    fig_cf.update_layout(barmode="group")
+
+                elif chart_type == "Столбчатый (Остаток по неделям)":
+                    bar_colors = ["#DC2626" if v < 0 else "#0F766E" for v in cf["Остаток"]]
+                    fig_cf.add_trace(go.Bar(
+                        name="Остаток на счёте (₸)",
+                        x=weeks_labels,
+                        y=cf["Остаток"],
+                        marker_color=bar_colors,
+                        text=[f"{v:,.0f}".replace(",", " ") for v in cf["Остаток"]],
+                        textposition="outside",
+                        width=0.45
+                    ))
+
+                elif chart_type == "Линейный с заливкой (Динамика баланса)":
+                    point_colors = ["#DC2626" if v < 0 else "#0284C7" for v in cf["Остаток"]]
+                    fig_cf.add_trace(go.Scatter(
+                        name="Остаток на счёте (₸)",
+                        x=weeks_labels,
+                        y=cf["Остаток"],
+                        mode="lines+markers+text",
+                        fill="tozeroy",
+                        fillcolor="rgba(14, 165, 233, 0.16)",
+                        line=dict(color="#0284C7", width=3.5, shape="spline"),
+                        marker=dict(size=11, color=point_colors, line=dict(width=2, color="#FFFFFF")),
+                        text=[f"{v:,.0f}".replace(",", " ") for v in cf["Остаток"]],
+                        textposition="top center"
+                    ))
+
+                elif chart_type == "Водопад (Cash Flow Waterfall)":
+                    wf_x = ["Стартовый остаток"]
+                    wf_y = [float(current_cash)]
+                    wf_measure = ["absolute"]
+                    for _, r in cf.iterrows():
+                        w_num = int(r["Неделя"])
+                        if r["Сумма"] > 0:
+                            wf_x.append(f"Нед.{w_num}: Приход")
+                            wf_y.append(float(r["Сумма"]))
+                            wf_measure.append("relative")
+                        if r["Расход_прогноз"] > 0:
+                            wf_x.append(f"Нед.{w_num}: Расход")
+                            wf_y.append(-float(r["Расход_прогноз"]))
+                            wf_measure.append("relative")
+                    wf_x.append("Итоговый остаток")
+                    wf_y.append(float(cf["Остаток"].iloc[-1]))
+                    wf_measure.append("total")
+
+                    fig_cf.add_trace(go.Waterfall(
+                        x=wf_x,
+                        y=wf_y,
+                        measure=wf_measure,
+                        increasing=dict(marker=dict(color="#10B981")),
+                        decreasing=dict(marker=dict(color="#EF4444")),
+                        totals=dict(marker=dict(color="#1E3A8A")),
+                        text=[f"{v:+,.0f}".replace(",", " ") if m == "relative" else f"{v:,.0f}".replace(",", " ") for v, m in zip(wf_y, wf_measure)],
+                        textposition="outside"
+                    ))
+
+                # Подсветка зоны кассового разрыва (ниже нуля)
+                min_y = min(0, cf["Остаток"].min())
+                if min_y < 0 and chart_type != "Водопад (Cash Flow Waterfall)":
+                    fig_cf.add_hrect(
+                        y0=min_y * 1.18,
+                        y1=0,
+                        fillcolor="#FEE2E2",
+                        opacity=0.45,
+                        layer="below",
+                        line_width=0,
+                        annotation_text="Зона кассового разрыва",
+                        annotation_position="bottom left",
+                        annotation_font=dict(color="#B91C1C", size=12)
+                    )
+
+                fig_cf.add_hline(y=0, line_dash="dash", line_color="#64748B", line_width=1.5)
+                fig_cf.update_layout(
+                    height=430,
+                    plot_bgcolor="#FFFFFF",
+                    paper_bgcolor="#FFFFFF",
+                    font=dict(size=13),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                    margin=dict(t=45, b=20, l=20, r=20)
+                )
+                st.plotly_chart(fig_cf, use_container_width=True, config={"displayModeBar": False})
+
+        with g_col2:
+            with st.container(border=True):
+                cat_chart_type = st.radio(
+                    "Вид структуры затрат",
+                    ["Кольцевая диаграмма", "Горизонтальные столбцы"],
+                    horizontal=True
+                )
+                valid_cat = active_smeta[active_smeta["План"] > 0].groupby("Раздел")["План"].sum().reset_index().sort_values("План", ascending=False)
+                if not valid_cat.empty:
+                    if cat_chart_type == "Кольцевая диаграмма":
+                        fig_cat = px.pie(
+                            valid_cat,
+                            names="Раздел",
+                            values="План",
+                            hole=0.52,
+                            color_discrete_sequence=["#0F766E", "#2563EB", "#D97706", "#7C3AED", "#DB2777", "#059669"]
+                        )
+                        fig_cat.update_traces(
+                            textposition="inside",
+                            textinfo="percent+label",
+                            marker=dict(line=dict(color="#FFFFFF", width=2))
+                        )
+                        fig_cat.update_layout(showlegend=False)
+                    else:
+                        fig_cat = go.Figure(go.Bar(
+                            x=valid_cat["План"],
+                            y=valid_cat["Раздел"],
+                            orientation="h",
+                            marker_color="#0F766E",
+                            text=[f"{v:,.0f} ₸".replace(",", " ") for v in valid_cat["План"]],
+                            textposition="auto"
+                        ))
+                        fig_cat.update_layout(yaxis=dict(autorange="reversed"))
+
+                    fig_cat.update_layout(
+                        height=430,
+                        plot_bgcolor="#FFFFFF",
+                        paper_bgcolor="#FFFFFF",
+                        font=dict(size=13),
+                        margin=dict(t=45, b=20, l=15, r=15)
+                    )
+                    st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
+                else:
+                    st.info("Заполните статьи затрат, чтобы увидеть структуру расходов по разделам.")
+
+        with st.container(border=True):
+            cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
+            cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
+            st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
