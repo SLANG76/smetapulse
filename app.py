@@ -497,7 +497,7 @@ with col_ai:
             type=["xlsx"],
             label_visibility="collapsed"
         )
-        current_cash = st.number_input("Остаток денег на счёте (₸)", value=float(base_meta["cash"]), step=100000.0)
+        current_cash = st.number_input("Начальный баланс счёта (₸)", value=float(base_meta["cash"]), step=100000.0)
 
         b1, b2, b3 = st.columns(3)
         b1.button("Проверить разрыв", on_click=set_ai_mode, args=("gap",), use_container_width=True)
