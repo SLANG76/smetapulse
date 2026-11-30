@@ -5,7 +5,6 @@ from datetime import date
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-import plotly.express as px
 import streamlit as st
 import streamlit.components.v1 as components
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -160,56 +159,48 @@ def amount_to_words_kzt(amount):
     prefix = "Минус " if is_neg else ""
     return f"{prefix}{res} {tiyn:02d} тиын"
 
-# --- ШАБЛОННЫЕ ПРОЕКТЫ ---
-def get_preset_data(preset_type):
-    if preset_type == "Строительный объект (ЖК «Северный»)":
-        smeta_data = [
-            [1, "Материалы", "Бетон М300 для фундамента", "м³", 25.0, 48000, 1250000],
-            [1, "Зарплата", "Зарплата бригады монолитчиков", "смена", 12.0, 50000, 600000],
-            [2, "Материалы", "Арматура А500С 12мм", "т", 2.5, 380000, 1480000],
-            [2, "Техника", "Аренда автокрана 25т", "маш.-час", 15.0, 20000, 310000],
-            [3, "Материалы", "Кирпич облицовочный", "тыс. шт.", 11.0, 100000, 1100000],
-            [3, "Субподряд", "Электромонтажные работы", "компл.", 1.0, 750000, 750000],
-            [4, "Материалы", "Кровельные материалы и утеплитель", "м²", 200.0, 8000, 2350000],
-            [4, "Зарплата", "Зарплата прораба и рабочих", "смена", 13.0, 50000, 650000],
-        ]
-        income_data = [
-            [1, 3500000, "Аванс по договору подряда"],
-            [2, 0, "Ожидание акта КС-2"],
-            [3, 2500000, "Промежуточный платёж"],
-            [4, 4500000, "Оплата этапа 2"],
-        ]
-        meta = {
-            "doc_num": "1-СМ",
-            "project": "Строительство жилого корпуса ЖК «Северный»",
-            "customer": "ТОО «Азия Пром Сервис»",
-            "executor": "ТОО «KazTrade Import»",
-            "budget": 10500000.0,
-            "cash": 1500000.0
-        }
-    else:
-        smeta_data = [
-            [1, "Зарплата", "ФОТ и Заработная плата разработчиков", "чел/мес", 3.0, 1500000, 4500000],
-            [1, "Налоги", "Налоги и социальные отчисления (ФОТ)", "компл", 1.0, 900000, 900000],
-            [2, "Инфраструктура", "Серверная инфраструктура и облачный хостинг", "мес", 12.0, 180000, 2160000],
-            [2, "Лицензии", "Лицензии ПО и сторонние API интеграции", "услуга", 1.0, 1200000, 1200000],
-        ]
-        income_data = [
-            [1, 7500000, "Аванс 50% по договору"],
-            [2, 7500000, "Финальный платёж после сдачи"],
-        ]
-        meta = {
-            "doc_num": "1-СМ",
-            "project": "Разработка и внедрение веб-портала коммерческих услуг",
-            "customer": "ТОО «Азия Пром Сервис»",
-            "executor": "ТОО «KazTrade Import»",
-            "budget": 15000000.0,
-            "cash": 2000000.0
-        }
-
+# --- ШАБЛОННЫЕ ДАННЫЕ ---
+def get_example_data():
+    smeta_data = [
+        [1, "Зарплата", "ФОТ и Заработная плата разработчиков", "чел/мес", 3.0, 1500000.0, 4500000.0],
+        [1, "Налоги", "Налоги и социальные отчисления (ФОТ)", "компл", 1.0, 900000.0, 900000.0],
+        [2, "Инфраструктура", "Серверная инфраструктура и облачный хостинг", "мес", 12.0, 180000.0, 2160000.0],
+        [2, "Лицензии", "Лицензии ПО и сторонние API интеграции", "услуга", 1.0, 1200000.0, 1200000.0],
+    ]
     df_s = pd.DataFrame(smeta_data, columns=["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "Цена", "Факт"])
     df_s["План"] = df_s["Кол-во"] * df_s["Цена"]
+
+    income_data = [
+        [1, 7500000.0, "Аванс 50% по договору"],
+        [2, 7500000.0, "Финальный платёж после сдачи"],
+    ]
     df_i = pd.DataFrame(income_data, columns=["Неделя", "Сумма", "Основание платежа"])
+
+    meta = {
+        "doc_num": "1-СМ",
+        "project": "Разработка и внедрение веб-портала коммерческих услуг",
+        "customer": "ТОО «Азия Пром Сервис»",
+        "executor": "ТОО «KazTrade Import»",
+        "budget": 15000000.0,
+        "cash": 2000000.0
+    }
+    return df_s, df_i, meta
+
+def get_empty_data():
+    df_s = pd.DataFrame(
+        [[1, "Материалы", "", "шт", 1.0, 0.0, 0.0]],
+        columns=["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "Цена", "Факт"]
+    )
+    df_s["План"] = 0.0
+    df_i = pd.DataFrame([[1, 0.0, "Поступление по договору"]], columns=["Неделя", "Сумма", "Основание платежа"])
+    meta = {
+        "doc_num": "1-СМ",
+        "project": "",
+        "customer": "",
+        "executor": "",
+        "budget": 0.0,
+        "cash": 0.0
+    }
     return df_s, df_i, meta
 
 def create_excel_bytes(df_s, df_i):
@@ -254,24 +245,35 @@ def classify_expenses(df):
 def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, total_income):
     rows_html = ""
     total_expenses = 0.0
-    for idx, row in df_items.reset_index(drop=True).iterrows():
-        qty = float(row["Кол-во"])
-        price = float(row["Цена"])
-        row_sum = round(qty * price, 2)
-        total_expenses += row_sum
-        qty_str = f"{int(qty)}" if qty.is_integer() else f"{qty:.2f}"
-        price_str = f"{price:,.2f}".replace(",", " ")
-        sum_str = f"{row_sum:,.2f}".replace(",", " ")
-        rows_html += (
-            f'<tr>'
-            f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{idx + 1}</td>'
-            f'<td style="border:1px solid #000; padding:7px 10px; text-align:left;">{row["Наименование"]}</td>'
-            f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{row["Ед. изм."]}</td>'
-            f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{qty_str}</td>'
-            f'<td style="border:1px solid #000; padding:7px 10px; text-align:right;">{price_str}</td>'
-            f'<td style="border:1px solid #000; padding:7px 10px; text-align:right; font-weight:700;">{sum_str}</td>'
-            f'</tr>'
+    valid_items = df_items[df_items["Наименование"].astype(str).str.strip() != ""].reset_index(drop=True)
+
+    if valid_items.empty:
+        rows_html = (
+            '<tr>'
+            '<td colspan="6" style="border:1px solid #000; padding:14px; text-align:center; color:#64748b;">'
+            'Добавьте статьи затрат во вкладке «Редактор статей затрат» или включите переключатель «Использовать пример»'
+            '</td>'
+            '</tr>'
         )
+    else:
+        for idx, row in valid_items.iterrows():
+            qty = float(row["Кол-во"])
+            price = float(row["Цена"])
+            row_sum = round(qty * price, 2)
+            total_expenses += row_sum
+            qty_str = f"{int(qty)}" if qty.is_integer() else f"{qty:.2f}"
+            price_str = f"{price:,.2f}".replace(",", " ")
+            sum_str = f"{row_sum:,.2f}".replace(",", " ")
+            rows_html += (
+                f'<tr>'
+                f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:7px 10px; text-align:left;">{row["Наименование"]}</td>'
+                f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{row["Ед. изм."]}</td>'
+                f'<td style="border:1px solid #000; padding:7px 8px; text-align:center;">{qty_str}</td>'
+                f'<td style="border:1px solid #000; padding:7px 10px; text-align:right;">{price_str}</td>'
+                f'<td style="border:1px solid #000; padding:7px 10px; text-align:right; font-weight:700;">{sum_str}</td>'
+                f'</tr>'
+            )
 
     profit = round(float(total_income) - total_expenses, 2)
     margin = round((profit / float(total_income) * 100), 1) if float(total_income) > 0 else 0.0
@@ -282,6 +284,10 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     exp_str = f"{total_expenses:,.2f}".replace(",", " ")
     prof_str = f"{profit:,.2f}".replace(",", " ")
 
+    disp_project = project if project.strip() else "_____________________________________________"
+    disp_customer = customer if customer.strip() else "_______________________________"
+    disp_executor = executor if executor.strip() else "_______________________________"
+
     html = (
         f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; '
         f'padding:36px 40px; color:#000000; font-family:Arial, Helvetica, sans-serif; font-size:13.5px; line-height:1.45;">'
@@ -289,10 +295,10 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{doc_num}</u>'
         f'</div>'
         f'<div style="text-align:center; font-size:13.5px; margin-bottom:22px;">'
-        f'по проекту: «<u><b>{project}</b></u>» от «<u>{doc_date}</u>» г.'
+        f'по проекту: «<u><b>{disp_project}</b></u>» от «<u>{doc_date}</u>» г.'
         f'</div>'
-        f'<div style="margin-bottom:6px;"><b>Заказчик:</b> <u>{customer}</u></div>'
-        f'<div style="margin-bottom:18px;"><b>Исполнитель:</b> <u>{executor}</u></div>'
+        f'<div style="margin-bottom:6px;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
+        f'<div style="margin-bottom:18px;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
         f'<table style="width:100%; border-collapse:collapse; margin-bottom:18px; font-size:13px;">'
         f'<thead>'
         f'<tr style="background:#f8fafc;">'
@@ -323,10 +329,10 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         f'<table style="width:100%; border-collapse:collapse; font-size:13.5px; margin-top:10px;">'
         f'<tr>'
         f'<td style="width:50%; vertical-align:top; padding-right:16px;">'
-        f'Смету составил (Исполнитель): ______________ / <u>{executor}</u>'
+        f'Смету составил (Исполнитель): ______________ / <u>{disp_executor}</u>'
         f'</td>'
         f'<td style="width:50%; vertical-align:top; padding-left:16px;">'
-        f'Смету утвердил (Заказчик): ______________ / <u>{customer}</u><br><br>'
+        f'Смету утвердил (Заказчик): ______________ / <u>{disp_customer}</u><br><br>'
         f'<b>М.П.</b>'
         f'</td>'
         f'</tr>'
@@ -335,7 +341,6 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     )
     return html, total_expenses, profit, margin
 
-# --- ИНИЦИАЛИЗАЦИЯ СОСТОЯНИЯ КНОПОК ---
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
 
@@ -343,26 +348,23 @@ def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
 
 # =========================================================
-# 1. ВЕРХНЯЯ ПАНЕЛЬ ПРОДУКТА
+# 1. ВЕРХНЯЯ ПАНЕЛЬ С ПЕРЕКЛЮЧАТЕЛЕМ «ИСПОЛЬЗОВАТЬ ПРИМЕР»
 # =========================================================
-top_l, top_preset, top_dl, top_print = st.columns([2.1, 1.5, 0.9, 0.9])
+top_l, top_toggle, top_dl, top_print = st.columns([2.2, 1.3, 0.95, 0.95], vertical_alignment="center")
 with top_l:
     st.markdown("### СметаПульс")
-    st.caption("Калькулятор сметы доходов и расходов, прогноз кассовых разрывов и печать формы № 1-СМ")
+    st.caption("Калькулятор сметы доходов и расходов, прогноз денежного потока и печать формы № 1-СМ")
 
-with top_preset:
-    preset_choice = st.selectbox(
-        "Пример заполнения",
-        ["Коммерческий проект (Форма 1-СМ)", "Строительный объект (ЖК «Северный»)"],
-        label_visibility="collapsed"
-    )
+with top_toggle:
+    use_example = st.toggle("Использовать пример", value=True)
 
-default_s, default_i, default_meta = get_preset_data(preset_choice)
+ex_s, ex_i, ex_meta = get_example_data()
+base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
 
 with top_dl:
     st.download_button(
         label="Скачать Excel",
-        data=create_excel_bytes(default_s, default_i),
+        data=create_excel_bytes(ex_s, ex_i),
         file_name="Smeta_1_SM.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         use_container_width=True
@@ -387,14 +389,14 @@ with col_doc_meta:
     with st.container(border=True):
         st.markdown("**Реквизиты сметы (подставляются в печатный бланк)**")
         m1, m2, m3 = st.columns([0.8, 2.2, 1])
-        doc_num = m1.text_input("Номер №", value=default_meta["doc_num"])
-        project_name = m2.text_input("Наименование проекта", value=default_meta["project"])
+        doc_num = m1.text_input("Номер №", value=base_meta["doc_num"])
+        project_name = m2.text_input("Наименование проекта", value=base_meta["project"], placeholder="Введите название проекта...")
         doc_date = m3.text_input("Дата", value=date.today().strftime("%d.%m.%Y"))
 
         m4, m5, m6 = st.columns([1.3, 1.3, 1.1])
-        customer_name = m4.text_input("Заказчик", value=default_meta["customer"])
-        executor_name = m5.text_input("Исполнитель", value=default_meta["executor"])
-        total_budget_income = m6.number_input("Общий бюджет / Доходы (₸)", value=float(default_meta["budget"]), step=100000.0)
+        customer_name = m4.text_input("Заказчик", value=base_meta["customer"], placeholder="ТОО «Заказчик»")
+        executor_name = m5.text_input("Исполнитель", value=base_meta["executor"], placeholder="ТОО «Исполнитель»")
+        total_budget_income = m6.number_input("Общий бюджет / Доходы (₸)", value=float(base_meta["budget"]), step=100000.0)
 
 with col_ai:
     with st.container(border=True):
@@ -404,12 +406,12 @@ with col_ai:
             type=["xlsx"],
             label_visibility="collapsed"
         )
-        current_cash = st.number_input("Текущий остаток денег на счёте (₸)", value=float(default_meta["cash"]), step=100000.0)
+        current_cash = st.number_input("Текущий остаток денег на счёте (₸)", value=float(base_meta["cash"]), step=100000.0)
 
         b1, b2, b3 = st.columns(3)
         b1.button("Проверить разрыв", on_click=set_ai_mode, args=("gap",), use_container_width=True)
-        b2.button("Проверить цены в смете", on_click=set_ai_mode, args=("prices",), use_container_width=True)
-        b3.button("Сформировать план мер", on_click=set_ai_mode, args=("plan",), use_container_width=True)
+        b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
+        b3.button("План действий", on_click=set_ai_mode, args=("plan",), use_container_width=True)
 
 # --- ЧТЕНИЕ ДАННЫХ ---
 if uploaded_file is not None:
@@ -437,9 +439,9 @@ if uploaded_file is not None:
         st.error(f"Ошибка чтения Excel-файла: {e}")
         st.stop()
 else:
-    df_smeta, df_income = default_s, default_i
+    df_smeta, df_income = base_s, base_i
 
-# --- ПРЕДВАРИТЕЛЬНЫЕ РАСЧЁТЫ ДЛЯ AI И ТАБЛИЦ ---
+# --- РАСЧЁТЫ ДЛЯ AI И ТАБЛИЦ ---
 active_smeta = df_smeta.copy()
 active_smeta["План"] = active_smeta["Кол-во"] * active_smeta["Цена"]
 active_smeta["Факт"] = active_smeta["Факт"].fillna(0.0)
@@ -478,7 +480,7 @@ net_profit_val = round(float(total_budget_income) - total_exp_val, 2)
 margin_pct_val = round((net_profit_val / float(total_budget_income) * 100), 1) if float(total_budget_income) > 0 else 0.0
 
 # =========================================================
-# 3. МГНОВЕННЫЙ РЕЗУЛЬТАТ НАЖАТИЯ КНОПОК AI (ПРЯМО ПОД КНОПКАМИ)
+# 3. РЕЗУЛЬТАТ AI-ПРОВЕРКИ
 # =========================================================
 def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
@@ -496,7 +498,6 @@ if st.session_state["ai_mode"] is not None:
 
         h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
 
-        # Точный расчётный вывод (работает мгновенно и без сбоев)
         if mode == "gap":
             if not gap_rows.empty:
                 st.error(f"**Обнаружен кассовый разрыв** на неделях: **{gap_weeks_str}**. Максимальная нехватка средств составит **{fmt(abs(min_balance))}**.")
@@ -519,11 +520,10 @@ if st.session_state["ai_mode"] is not None:
                 f"**2. Маржинальность сметы:** Доходы **{fmt(total_budget_income)}**, расходы **{fmt(total_exp_val)}**, чистая прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
                 f"**3. Приоритетные действия:**\n"
                 f"- Проверить закупочные цены по позициям с отклонением выше сметы ({len(anomalies)} поз.).\n"
-                f"- Синхронизировать авансовые платежи от заказчика с пиковыми неделями закупок материалов.\n"
+                f"- Синхронизировать авансовые платежи от заказчика с пиковыми неделями закупок.\n"
                 f"- Зафиксировать лимиты выплат в печатной ведомости № {doc_num}."
             )
 
-        # Дополнительно подтягиваем живой комментарий Gemini API, если ключ задан
         api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
         if api_key:
             try:
