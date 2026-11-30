@@ -15,163 +15,11 @@ import statsmodels.api as sm
 from google import genai
 from google.genai import types
 
-# --- КОНФИГУРАЦИЯ ПРОДУКТА ---
 st.set_page_config(
-    page_title="СметаПульс — Контроль финансов строительного объекта",
+    page_title="СметаПульс — Контроль финансов объекта",
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-# --- ПРОДУКТОВЫЙ СТИЛЬ И АДАПТИВНОСТЬ ---
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
-:root {
-    color-scheme: light !important;
-}
-
-html, body, .stApp, [data-testid="stAppViewContainer"] {
-    background-color: #f6f8fb !important;
-    color: #0f172a !important;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-}
-
-/* Левая панель */
-[data-testid="stSidebar"] {
-    background-color: #ffffff !important;
-    border-right: 1px solid #e2e8f0 !important;
-}
-[data-testid="stSidebar"] > div:first-child {
-    padding-top: 1.5rem !important;
-    padding-left: 1.25rem !important;
-    padding-right: 1.25rem !important;
-}
-
-/* Жёсткий контраст для всех текстов (независимо от темы ОС/браузера) */
-.stApp p, .stApp span, .stApp label, .stApp div, .stApp h1, .stApp h2, .stApp h3,
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] span,
-[data-testid="stSidebar"] label,
-[data-testid="stWidgetLabel"] p {
-    color: #0f172a !important;
-}
-
-/* Небольшие аккуратные отступы по бокам на всю ширину экрана */
-.block-container {
-    max-width: 100% !important;
-    padding-top: 1.6rem !important;
-    padding-bottom: 2.5rem !important;
-    padding-left: 1.75rem !important;
-    padding-right: 1.75rem !important;
-}
-
-/* Убираем системный мусор Streamlit */
-#MainMenu, footer, [data-testid="stDecoration"] {
-    display: none !important;
-}
-header[data-testid="stHeader"] {
-    background-color: transparent !important;
-}
-
-/* Карточки ключевых показателей (KPI) */
-[data-testid="stMetric"] {
-    background-color: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 12px !important;
-    padding: 16px 18px !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03) !important;
-}
-[data-testid="stMetricLabel"] p {
-    font-size: 0.82rem !important;
-    color: #64748b !important;
-    font-weight: 500 !important;
-}
-[data-testid="stMetricValue"] div {
-    font-size: 1.45rem !important;
-    color: #0f172a !important;
-    font-weight: 700 !important;
-    font-variant-numeric: tabular-nums !important;
-}
-
-/* Контейнеры с рамкой */
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background-color: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    border-radius: 12px !important;
-    padding: 4px !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02) !important;
-}
-
-/* Поля загрузки и ввода */
-[data-testid="stFileUploader"] section {
-    background-color: #f8fafc !important;
-    border: 1px dashed #cbd5e1 !important;
-    border-radius: 10px !important;
-    padding: 12px !important;
-}
-[data-testid="stNumberInput"] input,
-[data-testid="stTextInput"] input {
-    background-color: #ffffff !important;
-    color: #0f172a !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 8px !important;
-}
-
-/* Кнопки */
-.stButton > button[kind="primary"] {
-    background-color: #059669 !important;
-    color: #ffffff !important;
-    border: none !important;
-    border-radius: 8px !important;
-    padding: 0.55rem 1.25rem !important;
-    font-weight: 600 !important;
-    transition: background-color 0.15s ease;
-}
-.stButton > button[kind="primary"] p,
-.stButton > button[kind="primary"] span {
-    color: #ffffff !important;
-}
-.stButton > button[kind="primary"]:hover {
-    background-color: #047857 !important;
-}
-.stDownloadButton > button {
-    background-color: #ffffff !important;
-    color: #0f172a !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 8px !important;
-    font-weight: 500 !important;
-}
-.stDownloadButton > button:hover {
-    border-color: #94a3b8 !important;
-    background-color: #f8fafc !important;
-}
-
-/* Вкладки */
-button[data-baseweb="tab"] {
-    font-weight: 600 !important;
-    font-size: 0.92rem !important;
-}
-
-/* Адаптивность для планшетов и смартфонов */
-@media (max-width: 992px) {
-    .block-container {
-        padding-left: 1.1rem !important;
-        padding-right: 1.1rem !important;
-    }
-}
-@media (max-width: 600px) {
-    .block-container {
-        padding-top: 1rem !important;
-        padding-left: 0.75rem !important;
-        padding-right: 0.75rem !important;
-    }
-    [data-testid="stMetricValue"] div {
-        font-size: 1.22rem !important;
-    }
-}
-</style>
-""", unsafe_allow_html=True)
 
 # --- БАЗА ДАННЫХ ---
 conn = sqlite3.connect("smetapuls.db", check_same_thread=False)
@@ -186,7 +34,7 @@ CREATE TABLE IF NOT EXISTS runs (
 """)
 conn.commit()
 
-# --- ГЕНЕРАЦИЯ ШАБЛОНА EXCEL ---
+# --- ШАБЛОН EXCEL ---
 def create_demo_excel():
     smeta_data = [
         [1, "Бетон М300 для фундамента", 1200000, 1250000],
@@ -221,7 +69,7 @@ def create_demo_excel():
     df_guide = pd.DataFrame([
         ["Лист 1: Смета", "Неделя, Наименование, План, Факт", "Укажите неделю (1–8), название работы или материала, плановую и фактическую суммы в тенге. Если неделя ещё не наступила, ставьте 0."],
         ["Лист 2: Поступления", "Неделя, Сумма", "Укажите неделю (1–8) и ожидаемый платёж от заказчика в тенге. Если оплаты нет, ставьте 0."],
-        ["Важно", "Сохраняйте названия листов и колонок", "Система автоматически распределяет позиции по статьям затрат (Материалы, Зарплата, Техника, Субподряд) по наименованию."]
+        ["Важно", "Сохраняйте названия листов и колонок", "Система автоматически распределяет позиции по статьям затрат (Материалы, Зарплата, Техника, Субподряд)."]
     ], columns=["Раздел", "Обязательные колонки", "Правила заполнения"])
 
     output = io.BytesIO()
@@ -231,7 +79,7 @@ def create_demo_excel():
         df_guide.to_excel(writer, sheet_name="Инструкция", index=False)
 
         wb = writer.book
-        hdr_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
+        hdr_fill = PatternFill(start_color="0F766E", end_color="0F766E", fill_type="solid")
         zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
         total_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
         hdr_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
@@ -322,7 +170,7 @@ def create_demo_excel():
 
     return output.getvalue()
 
-# --- КЛАССИФИКАЦИЯ СТАТЕЙ ЗАТРАТ ---
+# --- КЛАССИФИКАЦИЯ ---
 def classify_expenses(df):
     train_texts = [
         "бетон цемент кирпич арматура смеси окна утеплитель трубы кабель кровля",
@@ -338,17 +186,16 @@ def classify_expenses(df):
     return df
 
 # =========================================================
-# БОКОВАЯ ПАНЕЛЬ УПРАВЛЕНИЯ ОБЪЕКТОМ
+# БОКОВАЯ ПАНЕЛЬ
 # =========================================================
 with st.sidebar:
-    st.markdown("### СметаПульс")
+    st.title("СметаПульс")
     st.caption("Финансовый контроль строительства")
     st.divider()
 
     project_name = st.text_input("Название объекта", value="ЖК «Северный» (Корпус 2)")
 
-    st.write("")
-    st.markdown("**Данные по объекту**")
+    st.subheader("Данные по объекту")
     uploaded_file = st.file_uploader("Загрузить смету (.xlsx)", type=["xlsx"])
     use_demo = st.checkbox("Пример сметы (8 недель)", value=True)
 
@@ -361,7 +208,7 @@ with st.sidebar:
     )
 
     st.divider()
-    st.markdown("**Баланс на старте**")
+    st.subheader("Баланс на старте")
     current_cash = st.number_input(
         "Свободные средства на счёте (₸)",
         value=1500000,
@@ -369,15 +216,15 @@ with st.sidebar:
     )
 
 # =========================================================
-# ОСНОВНОЕ РАБОЧЕЕ ПРОСТРАНСТВО
+# ОСНОВНОЙ ЭКРАН
 # =========================================================
-st.markdown(f"## {project_name}")
-st.write("Платёжный календарь, контроль исполнения сметы и предупреждение кассовых разрывов")
+st.header(project_name)
+st.caption("Платёжный календарь, контроль исполнения сметы и предупреждение кассовых разрывов")
 
 excel_source = uploaded_file if uploaded_file is not None else (io.BytesIO(create_demo_excel()) if use_demo else None)
 
 if excel_source is None:
-    st.info("Загрузите Excel-файл сметы в панели слева или включите «Пример сметы» для ознакомления.")
+    st.info("Загрузите Excel-файл сметы в панели слева или включите «Пример сметы».")
     st.stop()
 
 # --- РАСЧЁТЫ ---
@@ -423,31 +270,38 @@ conn.execute(
 )
 conn.commit()
 
-# --- ВЕРХНЯЯ ПАНЕЛЬ КЛЮЧЕВЫХ ПОКАЗАТЕЛЕЙ (KPI) ---
+# --- KPI-КАРТОЧКИ ---
 def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Бюджет по смете", fmt(total_plan))
-m2.metric(
-    "Минимальный остаток",
-    fmt(min_balance),
-    delta=f"Разрыв: {gap_weeks_str} нед." if min_balance < 0 else "Без дефицита",
-    delta_color="inverse" if min_balance < 0 else "normal"
-)
-m3.metric("Перерасход по факту", fmt(anomalies["Отклонение_тг"].sum() if not anomalies.empty else 0))
-m4.metric("На счёте сейчас", fmt(current_cash))
+with m1:
+    with st.container(border=True):
+        st.metric("Бюджет по смете", fmt(total_plan))
+with m2:
+    with st.container(border=True):
+        st.metric(
+            "Минимальный остаток",
+            fmt(min_balance),
+            delta=f"Разрыв: {gap_weeks_str} нед." if min_balance < 0 else "Без дефицита",
+            delta_color="inverse" if min_balance < 0 else "normal"
+        )
+with m3:
+    with st.container(border=True):
+        st.metric("Перерасход по факту", fmt(anomalies["Отклонение_тг"].sum() if not anomalies.empty else 0))
+with m4:
+    with st.container(border=True):
+        st.metric("На счёте сейчас", fmt(current_cash))
 
 st.write("")
 
-# --- СТРУКТУРИРОВАННЫЕ РАЗДЕЛЫ ---
+# --- ВКЛАДКИ ---
 tab1, tab2, tab3 = st.tabs([
     "Платёжный календарь",
     "Смета и контроль цен",
     "Рекомендации аналитика"
 ])
 
-# 1. ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 with tab1:
     if not gap_rows.empty:
         st.error(f"Прогнозируется кассовый разрыв на неделях: {gap_weeks_str}. Максимальная нехватка средств составит {fmt(abs(min_balance))}.")
@@ -455,7 +309,7 @@ with tab1:
         st.success("Денежный поток сбалансирован: на ближайшие 8 недель средств достаточно для всех выплат.")
 
     with st.container(border=True):
-        colors = ["#e11d48" if val < 0 else "#059669" for val in cf["Остаток"]]
+        colors = ["#DC2626" if val < 0 else "#0F766E" for val in cf["Остаток"]]
         fig_cf = go.Figure()
         fig_cf.add_trace(go.Bar(
             x=[f"Неделя {int(w)}" for w in cf["Неделя"]],
@@ -465,13 +319,10 @@ with tab1:
             textposition="outside",
             width=0.45
         ))
-        fig_cf.add_hline(y=0, line_dash="dash", line_color="#94a3b8")
+        fig_cf.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
         fig_cf.update_layout(
             title="Динамика остатка денежных средств по неделям (₸)",
             yaxis_title="",
-            plot_bgcolor="#ffffff",
-            paper_bgcolor="#ffffff",
-            font=dict(color="#0f172a", family="Inter"),
             height=380,
             margin=dict(t=45, b=15, l=15, r=15)
         )
@@ -482,7 +333,6 @@ with tab1:
     cf_display.columns = ["Неделя", "Поступления от заказчика (₸)", "Расходы по объекту (₸)", "Остаток на конец недели (₸)"]
     st.dataframe(cf_display, use_container_width=True, hide_index=True)
 
-# 2. СМЕТА И КОНТРОЛЬ ЦЕН
 with tab2:
     col_l, col_r = st.columns([1.15, 1])
 
@@ -505,12 +355,9 @@ with tab2:
                 x="Категория",
                 y=["План", "Факт"],
                 barmode="group",
-                color_discrete_sequence=["#94a3b8", "#059669"]
+                color_discrete_sequence=["#94A3B8", "#0F766E"]
             )
             fig_cat.update_layout(
-                plot_bgcolor="#ffffff",
-                paper_bgcolor="#ffffff",
-                font=dict(color="#0f172a", family="Inter"),
                 yaxis_title="",
                 xaxis_title="",
                 height=260,
@@ -524,7 +371,6 @@ with tab2:
     smeta_disp.columns = ["Нед.", "Статья расходов", "Наименование", "План (₸)", "Факт (₸)", "Отклонение (₸)", "Отклонение (%)"]
     st.dataframe(smeta_disp, use_container_width=True, hide_index=True)
 
-# 3. РЕКОМЕНДАЦИИ АНАЛИТИКА
 with tab3:
     with st.container(border=True):
         st.subheader("Управленческий план действий")
