@@ -22,14 +22,16 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- СТИЛИ: ШИРОКИЙ МАКЕТ, УМЕРЕННО ТЁМНЫЙ ФОН ПО БОКАМ, КРУПНЫЙ ШРИФТ И ЧИСТАЯ ПЕЧАТЬ ---
+# --- СТИЛИ: ТЁМНЫЕ ТОЛЬКО БОКОВЫЕ ПОЛЯ, ЦЕНТР ОСТАЁТСЯ СВЕТЛЫМ КАК БЫЛ ---
 st.markdown("""
 <style>
 [data-testid="stAppViewContainer"] {
-    background: linear-gradient(180deg, #BCC7D6 0%, #CBD5E1 100%);
+    background: 
+        linear-gradient(180deg, #E2E8F0 0%, #EDF2F7 100%) center / 1680px 100% no-repeat,
+        #94A3B8 !important;
 }
 [data-testid="stMain"] {
-    background: transparent;
+    background: transparent !important;
 }
 .block-container {
     padding-top: 1.5rem;
@@ -40,9 +42,9 @@ st.markdown("""
 }
 div[data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #FFFFFF !important;
-    border: 1px solid #94A3B8 !important;
+    border: 1px solid #CBD5E1 !important;
     border-radius: 14px !important;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.09) !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
     padding: 0.35rem !important;
 }
 html, body, [class*="css"] {
