@@ -158,7 +158,7 @@ def amount_to_words_kzt(amount):
     prefix = "Минус " if is_neg else ""
     return f"{prefix}{res} {tiyn:02d} тиын"
 
-# --- ЖИВОЙ «НЕИДЕАЛЬНЫЙ» ПРИМЕР (ЧТОБЫ СРАЗУ БЫЛА ВИДНА РАБОТА АНАЛИТИКИ) ---
+# --- ДЕМОНСТРАЦИОННЫЙ ПРИМЕР ---
 def get_example_data():
     smeta_data = [
         [1, "Зарплата", "ФОТ и Заработная плата разработчиков", "чел/мес", 3.0, 1500000.0, 4500000.0],
@@ -189,6 +189,7 @@ def get_example_data():
     }
     return df_s, df_i, meta
 
+# --- ЧИСТЫЙ СТАРТОВЫЙ БЛАНК ---
 def get_empty_data():
     df_s = pd.DataFrame(
         [[1, "Материалы", "", "шт", 1.0, 0.0, 0.0]],
@@ -254,7 +255,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         rows_html = (
             '<tr>'
             '<td colspan="6" style="border:1px solid #000; padding:14px; text-align:center; color:#64748b;">'
-            'Добавьте статьи затрат во вкладке «Редактор статей затрат» или включите переключатель «Использовать пример»'
+            'Добавьте статьи затрат во вкладке «Редактор статей затрат», загрузите Excel или включите «Использовать пример»'
             '</td>'
             '</tr>'
         )
@@ -351,7 +352,7 @@ def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
 
 # =========================================================
-# 1. ВЕРХНЯЯ ПАНЕЛЬ (КОРОТКИЕ И ПОНЯТНЫЕ КНОПКИ БЕЗ ДУБЛЕЙ)
+# 1. ВЕРХНЯЯ ПАНЕЛЬ (ПО УМОЛЧАНИЮ ЧИСТЫЙ БЛАНК, ПРИМЕР ПО ПЕРЕКЛЮЧАТЕЛЮ)
 # =========================================================
 top_l, top_toggle, top_dl, top_print = st.columns([2.3, 1.3, 1.0, 0.8], vertical_alignment="center")
 with top_l:
@@ -359,7 +360,7 @@ with top_l:
     st.caption("Смета доходов и расходов, контроль цен и прогноз кассовых разрывов")
 
 with top_toggle:
-    use_example = st.toggle("Использовать пример", value=True)
+    use_example = st.toggle("Использовать пример", value=False)
 
 ex_s, ex_i, ex_meta = get_example_data()
 base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
@@ -445,6 +446,11 @@ else:
     df_smeta, df_income = base_s, base_i
 
 # =========================================================
+# МЕСТО ДЛЯ РЕЗУЛЬТАТА AI-ПРОВЕРКИ (СРАЗУ ПОД КНОПКАМИ)
+# =========================================================
+ai_slot = st.container()
+
+# =========================================================
 # 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 # =========================================================
 tab_blank, tab_edit, tab_cf = st.tabs([
@@ -488,20 +494,26 @@ active_smeta["Отклонение_%"] = np.where(
 active_smeta["Расход_прогноз"] = np.where(active_smeta["Факт"] > 0, active_smeta["Факт"], active_smeta["План"])
 
 weekly_exp = active_smeta.groupby("Неделя")["Расход_прогноз"].sum().reset_index()
-cf = pd.merge(df_income[["Неделя", "Сумма"]], weekly_exp, on="Неделя", how="outer").fillna(0).sort_values("Неделя")
+if use_example or uploaded_file is not None:
+    cf = pd.merge(df_income[["Неделя", "Сумма"]], weekly_exp, on="Неделя", how="outer").fillna(0).sort_values("Неделя")
+else:
+    cf = weekly_exp.copy()
+    cf["Сумма"] = 0.0
+    if not cf.empty:
+        cf.loc[cf.index[0], "Сумма"] = float(total_budget_income)
 
 balances = []
 bal = current_cash
 for _, row in cf.iterrows():
     bal = bal + row["Сумма"] - row["Расход_прогноз"]
     balances.append(bal)
-cf["Остаток"] = balances
+cf["Остаток"] = balances if balances else [current_cash]
 
-gap_rows = cf[cf["Остаток"] < 0]
+gap_rows = cf[cf["Остаток"] < 0] if "Неделя" in cf.columns else pd.DataFrame()
 gap_weeks_str = ", ".join(gap_rows["Неделя"].astype(int).astype(str)) if not gap_rows.empty else "Нет"
-min_balance = cf["Остаток"].min()
+min_balance = cf["Остаток"].min() if len(cf) > 0 else current_cash
 
-fact_only = active_smeta[active_smeta["Факт"] > 0].copy()
+fact_only = active_smeta[(active_smeta["Факт"] > 0) & (active_smeta["Наименование"].astype(str).str.strip() != "")].copy()
 if len(fact_only) >= 3:
     iso = IsolationForest(contamination=0.35, random_state=42)
     fact_only["Аномалия_код"] = iso.fit_predict(fact_only[["Отклонение_%"]])
@@ -517,64 +529,69 @@ def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
 
 # =========================================================
-# РЕЗУЛЬТАТ AI-ПРОВЕРКИ (ЕСЛИ НАЖАТА КНОПКА)
+# ВЫВОД РЕЗУЛЬТАТА AI-ПРОВЕРКИ В ВЕРХНИЙ СЛОТ (СРАЗУ ПОД КНОПКАМИ)
 # =========================================================
 if st.session_state["ai_mode"] is not None:
     mode = st.session_state["ai_mode"]
-    with st.container(border=True):
-        h_left, h_right = st.columns([5, 1])
-        if mode == "gap":
-            h_left.markdown("#### Проверка кассовых разрывов и ликвидности")
-        elif mode == "prices":
-            h_left.markdown("#### Аудит сметных цен и перерасходов")
-        else:
-            h_left.markdown("#### Управленческий план мер по проекту")
-
-        h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
-
-        if mode == "gap":
-            if not gap_rows.empty:
-                st.error(f"**Обнаружен кассовый разрыв** на неделях: **{gap_weeks_str}**. Максимальная нехватка средств составит **{fmt(abs(min_balance))}**.")
+    with ai_slot:
+        with st.container(border=True):
+            h_left, h_right = st.columns([5, 1])
+            if mode == "gap":
+                h_left.markdown("#### Проверка кассовых разрывов и ликвидности")
+            elif mode == "prices":
+                h_left.markdown("#### Аудит сметных цен и перерасходов")
             else:
-                st.success(f"**Кассовых разрывов не обнаружено.** Минимальный остаток на счёте составит **{fmt(min_balance)}**.")
-            st.write(f"• Стартовый остаток: **{fmt(current_cash)}** | Поступления по графику: **{fmt(df_income['Сумма'].sum())}** | Прогноз расходов с учётом факта: **{fmt(active_smeta['Расход_прогноз'].sum())}**.")
+                h_left.markdown("#### Управленческий план мер по проекту")
 
-        elif mode == "prices":
-            if not anomalies.empty:
-                st.warning(f"**Найдено {len(anomalies)} поз. с превышением сметных цен** на сумму перерасхода **{fmt(anomalies['Отклонение_тг'].sum())}**.")
-                for _, a_row in anomalies.iterrows():
-                    st.write(f"• **Неделя {int(a_row['Неделя'])} — {a_row['Наименование']}**: план {fmt(a_row['План'])} → факт {fmt(a_row['Факт'])} (**+{a_row['Отклонение_%']}%**).")
+            h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
+
+            has_items = active_smeta["Наименование"].astype(str).str.strip().ne("").any()
+            if not has_items and total_budget_income == 0:
+                st.info("Смета пока пустая. Заполните статьи затрат во вкладке «Редактор статей затрат», загрузите файл Excel или включите переключатель «Использовать пример» вверху.")
             else:
-                st.success("**Завышений цен не выявлено.** Все фактические оплаты в пределах сметы.")
-            st.write(f"• Плановая маржа проекта: **{margin_pct_val}%** (чистая прибыль **{fmt(net_profit_val)}**).")
+                if mode == "gap":
+                    if not gap_rows.empty:
+                        st.error(f"**Обнаружен кассовый разрыв** на неделях: **{gap_weeks_str}**. Максимальная нехватка средств составит **{fmt(abs(min_balance))}**.")
+                    else:
+                        st.success(f"**Кассовых разрывов не обнаружено.** Минимальный остаток на счёте составит **{fmt(min_balance)}**.")
+                    st.write(f"• Стартовый остаток: **{fmt(current_cash)}** | Поступления: **{fmt(cf['Сумма'].sum() if 'Сумма' in cf.columns else total_budget_income)}** | Прогноз расходов: **{fmt(active_smeta['Расход_прогноз'].sum())}**.")
 
-        elif mode == "plan":
-            st.info(
-                f"**1. Риск кассового разрыва:** {'Нехватка средств на неделях ' + gap_weeks_str + ' (дефицит ' + fmt(abs(min_balance)) + ').' if not gap_rows.empty else 'Дефицита средств нет, мин. остаток ' + fmt(min_balance) + '.'}\n\n"
-                f"**2. Экономика проекта:** Доходы **{fmt(total_budget_income)}**, расходы по смете **{fmt(total_exp_val)}**, прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
-                f"**3. Что сделать в первую очередь:**\n"
-                f"- Проверить счета подрядчиков по статьям с перерасходом ({len(anomalies)} поз. выше сметы).\n"
-                f"- Согласовать с заказчиком авансирование до начала пиковых расходов 2-й недели.\n"
-                f"- Утвердить лимиты затрат в бланке № {doc_num}."
-            )
+                elif mode == "prices":
+                    if not anomalies.empty:
+                        st.warning(f"**Найдено {len(anomalies)} поз. с превышением сметных цен** на сумму перерасхода **{fmt(anomalies['Отклонение_тг'].sum())}**.")
+                        for _, a_row in anomalies.iterrows():
+                            st.write(f"• **Неделя {int(a_row['Неделя'])} — {a_row['Наименование']}**: план {fmt(a_row['План'])} → факт {fmt(a_row['Факт'])} (**+{a_row['Отклонение_%']}%**).")
+                    else:
+                        st.success("**Завышений цен не выявлено.** Все фактические оплаты в пределах сметы.")
+                    st.write(f"• Плановая маржа проекта: **{margin_pct_val}%** (чистая прибыль **{fmt(net_profit_val)}**).")
 
-        api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
-        if api_key:
-            try:
-                client = genai.Client(api_key=api_key)
-                prompt = (
-                    f"Кратко (3-4 предложения) прокомментируй как финансовый директор смету №{doc_num}: "
-                    f"доходы {total_budget_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
-                    f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
-                )
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=prompt,
-                    config=types.GenerateContentConfig(temperature=0.2)
-                )
-                st.caption(f"Комментарий AI-аналитика: {resp.text}")
-            except Exception:
-                pass
+                elif mode == "plan":
+                    st.info(
+                        f"**1. Риск кассового разрыва:** {'Нехватка средств на неделях ' + gap_weeks_str + ' (дефицит ' + fmt(abs(min_balance)) + ').' if not gap_rows.empty else 'Дефицита средств нет, мин. остаток ' + fmt(min_balance) + '.'}\n\n"
+                        f"**2. Экономика проекта:** Доходы **{fmt(total_budget_income)}**, расходы по смете **{fmt(total_exp_val)}**, прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
+                        f"**3. Что сделать в первую очередь:**\n"
+                        f"- Проверить счета подрядчиков по статьям с перерасходом ({len(anomalies)} поз. выше сметы).\n"
+                        f"- Согласовать с заказчиком график авансирования под пиковые недели затрат.\n"
+                        f"- Утвердить лимиты затрат в бланке № {doc_num}."
+                    )
+
+                api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+                if api_key:
+                    try:
+                        client = genai.Client(api_key=api_key)
+                        prompt = (
+                            f"Кратко (3-4 предложения) прокомментируй как финансовый директор смету №{doc_num}: "
+                            f"доходы {total_budget_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
+                            f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
+                        )
+                        resp = client.models.generate_content(
+                            model="gemini-2.5-flash",
+                            contents=prompt,
+                            config=types.GenerateContentConfig(temperature=0.2)
+                        )
+                        st.caption(f"Комментарий AI-аналитика: {resp.text}")
+                    except Exception:
+                        pass
 
 # --- ВКЛАДКА 1: БЛАНК СМЕТЫ ---
 with tab_blank:
@@ -614,28 +631,29 @@ with tab_cf:
     else:
         st.success("Денежный поток сбалансирован: кассовых разрывов не ожидается.")
 
-    colors = ["#DC2626" if val < 0 else "#047857" for val in cf["Остаток"]]
-    fig_cf = go.Figure()
-    fig_cf.add_trace(go.Bar(
-        x=[f"Нед. {int(w)}" for w in cf["Неделя"]],
-        y=cf["Остаток"],
-        marker_color=colors,
-        text=[f"{val:,.0f}".replace(",", " ") for val in cf["Остаток"]],
-        textposition="outside",
-        width=0.45
-    ))
-    fig_cf.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
-    fig_cf.update_layout(
-        title="Прогноз остатка денежных средств по неделям (₸)",
-        yaxis_title="",
-        height=350,
-        margin=dict(t=45, b=15, l=15, r=15)
-    )
-    st.plotly_chart(fig_cf, use_container_width=True, config={"displayModeBar": False})
+    if "Неделя" in cf.columns and not cf.empty:
+        colors = ["#DC2626" if val < 0 else "#047857" for val in cf["Остаток"]]
+        fig_cf = go.Figure()
+        fig_cf.add_trace(go.Bar(
+            x=[f"Нед. {int(w)}" for w in cf["Неделя"]],
+            y=cf["Остаток"],
+            marker_color=colors,
+            text=[f"{val:,.0f}".replace(",", " ") for val in cf["Остаток"]],
+            textposition="outside",
+            width=0.45
+        ))
+        fig_cf.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
+        fig_cf.update_layout(
+            title="Прогноз остатка денежных средств по неделям (₸)",
+            yaxis_title="",
+            height=350,
+            margin=dict(t=45, b=15, l=15, r=15)
+        )
+        st.plotly_chart(fig_cf, use_container_width=True, config={"displayModeBar": False})
 
-    cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
-    cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
-    st.dataframe(cf_disp, use_container_width=True, hide_index=True)
+        cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
+        cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
+        st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
