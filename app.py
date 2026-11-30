@@ -126,7 +126,7 @@ def amount_to_words_kzt(amount):
     ]
     teens = [
         "Десять", "Одиннадцать", "Двенадцать", "Тринадцать", "Четырнадцать",
-        "Пятнадцать", "Шестьнадцать", "Семнадцать", "Восемнадцать", "Девятнадцать"
+        "Пятнадцать", "Шестнадцать", "Семнадцать", "Восемнадцать", "Девятнадцать"
     ]
     tens = [
         "", "", "Двадцать", "Тридцать", "Сорок",
@@ -238,11 +238,70 @@ def get_empty_data():
     }
     return df_s, df_i, meta
 
+# --- ВРЕМЕННЫЙ ШАБЛОН НА 100 ПУНКТОВ (80 РАСХОДОВ + 20 ДОХОДОВ) ---
 def create_excel_template(df_s, df_i):
+    expense_templates = [
+        ("ФОТ и заработная плата персонала", "чел/мес", 2.0, 450_000.0, 1.10),
+        ("Налоги и социальные отчисления", "компл", 1.0, 280_000.0, 1.00),
+        ("Материалы и комплектующие", "компл", 10.0, 35_000.0, 1.25),
+        ("Аренда техники и оборудования", "мес", 1.0, 320_000.0, 0.95),
+        ("Подрядные работы и услуги", "этап", 1.0, 540_000.0, 1.30),
+        ("Облачная инфраструктура и лицензии", "мес", 1.0, 160_000.0, 1.00),
+        ("Логистика, доставка и связь", "компл", 2.0, 75_000.0, 1.15),
+        ("Тестирование, аудит и запуск", "этап", 1.0, 210_000.0, 0.0),
+    ]
+
+    exp_rows = []
+    for i in range(1, 81):
+        week = ((i - 1) % 8) + 1
+        base_name, unit, qty, price, fact_mult = expense_templates[(i - 1) % len(expense_templates)]
+        plan = round(qty * price, 2)
+        if fact_mult == 0.0:
+            fact = 0.0
+        elif i % 6 == 0:
+            fact = round(plan * 1.40, 2)
+        elif i % 2 == 0:
+            fact = plan
+        else:
+            fact = 0.0
+        exp_rows.append([
+            week,
+            f"{base_name} — позиция {i}",
+            unit,
+            qty,
+            price,
+            plan,
+            fact
+        ])
+
+    inc_templates = [
+        "Аванс по этапу договора",
+        "Промежуточный платёж за выполненные работы",
+        "Оплата по акту приёмки",
+        "Финальный расчёт по этапу",
+        "Дополнительное финансирование этапа"
+    ]
+
+    inc_rows = []
+    for j in range(1, 21):
+        week = ((j - 1) % 8) + 1
+        amount = 1_400_000.0 if j % 5 != 2 else 0.0
+        basis = f"{inc_templates[(j - 1) % len(inc_templates)]} №{j} (нед. {week})"
+        inc_rows.append([week, amount, basis])
+
+    df_exp_100 = pd.DataFrame(
+        exp_rows,
+        columns=["Неделя", "Наименование", "Ед. изм.", "Кол-во", "Цена", "План", "Факт"]
+    )
+    df_inc_100 = pd.DataFrame(
+        inc_rows,
+        columns=["Неделя", "Сумма", "Основание платежа"]
+    )
+
     output = io.BytesIO()
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        df_s[["Неделя", "Наименование", "Ед. изм.", "Кол-во", "Цена", "План", "Факт"]].to_excel(writer, sheet_name="Смета", index=False)
-        df_i[["Неделя", "Сумма", "Основание платежа"]].to_excel(writer, sheet_name="Поступления", index=False)
+        df_exp_100.to_excel(writer, sheet_name="Смета", index=False)
+        df_inc_100.to_excel(writer, sheet_name="Поступления", index=False)
 
         wb = writer.book
         hdr_fill = PatternFill(start_color="0F172A", end_color="0F172A", fill_type="solid")
@@ -250,7 +309,7 @@ def create_excel_template(df_s, df_i):
         thin = Side(border_style="thin", color="CBD5E1")
         border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
-        for sheet, widths in [("Смета", [10, 44, 12, 12, 16, 16, 16]), ("Поступления", [12, 20, 44])]:
+        for sheet, widths in [("Смета", [10, 48, 12, 12, 16, 16, 16]), ("Поступления", [12, 20, 48])]:
             ws = wb[sheet]
             ws.row_dimensions[1].height = 24
             for c in range(1, len(widths) + 1):
@@ -453,7 +512,7 @@ with st.container(border=True):
         st.download_button(
             label="Шаблон Excel",
             data=create_excel_template(ex_s, ex_i),
-            file_name="Shablon_Smeta.xlsx",
+            file_name="Shablon_Smeta_100.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             use_container_width=True
         )
