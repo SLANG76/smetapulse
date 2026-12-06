@@ -1,6 +1,7 @@
 import io
 import os
 import time
+import base64
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -99,37 +100,6 @@ footer {
     pointer-events: none;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
-}
-@media print {
-    @page {
-        size: A4 portrait;
-        margin: 10mm;
-    }
-    html, body, [data-testid="stAppViewContainer"], .stApp, [data-testid="stMain"], .block-container {
-        background: #FFFFFF !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-    [data-testid="stHeader"],
-    [data-testid="stToolbar"],
-    .stButton,
-    .stDownloadButton,
-    [data-baseweb="tab-list"],
-    .bottom-done-popup,
-    iframe {
-        display: none !important;
-    }
-    #printable-smeta-doc {
-        position: static !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 16px 24px !important;
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        background: #FFFFFF !important;
-    }
 }
 @media (max-width: 768px) {
     .block-container {
@@ -342,7 +312,7 @@ def get_gemini_api_key():
         pass
     return None
 
-# --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА СМЕТЫ (ДОХОДЫ + РАСХОДЫ) ---
+# --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА (ДОХОДЫ + РАСХОДЫ) ---
 def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income):
     inc_rows_html = ""
     if df_inc is not None and not df_inc.empty:
@@ -490,7 +460,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     )
 
     card_html = (
-        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
+        f'<div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
         f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
         f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
         f'{inner_body}'
@@ -503,124 +473,10 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }</style>'
         '</head><body>'
         f'{inner_body}'
+        '<script>window.onload = function() { setTimeout(function() { window.print(); }, 150); };</script>'
         '</body></html>'
     )
     return card_html, standalone_html, total_expenses, profit, margin
-
-# --- ГЕНЕРАЦИЯ HTML АКТА ВЫПОЛНЕННЫХ РАБОТ (АТК) ---
-def build_atk_html(atk_num, atk_date, contract_ref, project, customer, executor, df_items, use_fact_amount=False):
-    valid_items = df_items[df_items["Наименование"].astype(str).str.strip() != ""].reset_index(drop=True)
-    rows_html = ""
-    total_sum = 0.0
-
-    if valid_items.empty:
-        rows_html = (
-            '<tr>'
-            '<td colspan="6" style="border:1px solid #000; padding:18px; text-align:center; color:#64748b; font-size:14px;">'
-            'Добавьте статьи работ/затрат во вкладке «Редактор статей затрат», загрузите Excel или включите «Использовать пример»'
-            '</td>'
-            '</tr>'
-        )
-    else:
-        for idx, row in valid_items.iterrows():
-            qty = float(row["Кол-во"])
-            if use_fact_amount and float(row.get("Факт", 0.0)) > 0:
-                row_sum = round(float(row["Факт"]), 2)
-                unit_price = round(row_sum / qty, 2) if qty > 0 else row_sum
-            else:
-                unit_price = float(row["Цена"])
-                row_sum = round(qty * unit_price, 2)
-
-            total_sum += row_sum
-            qty_str = f"{int(qty)}" if qty.is_integer() else f"{qty:.2f}"
-            price_str = f"{unit_price:,.2f}".replace(",", " ")
-            sum_str = f"{row_sum:,.2f}".replace(",", " ")
-            rows_html += (
-                f'<tr>'
-                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{idx + 1}</td>'
-                f'<td style="border:1px solid #000; padding:9px 12px; text-align:left;">{row["Наименование"]}</td>'
-                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{row["Ед. изм."]}</td>'
-                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{qty_str}</td>'
-                f'<td style="border:1px solid #000; padding:9px 12px; text-align:right;">{price_str}</td>'
-                f'<td style="border:1px solid #000; padding:9px 12px; text-align:right; font-weight:700;">{sum_str}</td>'
-                f'</tr>'
-            )
-
-    total_str = f"{total_sum:,.2f}".replace(",", " ")
-    total_words = amount_to_words_kzt(total_sum)
-    disp_project = project.strip() if project.strip() else "_____________________________________________"
-    disp_customer = customer.strip() if customer.strip() else "_______________________________"
-    disp_executor = executor.strip() if executor.strip() else "_______________________________"
-    disp_contract = contract_ref.strip() if contract_ref.strip() else "б/н"
-
-    inner_body = (
-        f'<div style="text-align:center; font-size:21px; font-weight:700; margin-bottom:8px;">'
-        f'АКТ ВЫПОЛНЕННЫХ РАБОТ (ОКАЗАННЫХ УСЛУГ) № <u>{atk_num}</u>'
-        f'</div>'
-        f'<div style="text-align:center; font-size:15px; margin-bottom:24px;">'
-        f'от «<u>{atk_date}</u>» г. к договору № <u>{disp_contract}</u> по проекту: «<u><b>{disp_project}</b></u>»'
-        f'</div>'
-        f'<div style="margin-bottom:8px;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
-        f'<div style="margin-bottom:20px;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
-        f'<div style="margin-bottom:18px; font-size:14.5px;">'
-        f'Мы, нижеподписавшиеся, представитель Исполнителя (<b>{disp_executor}</b>) и представитель Заказчика (<b>{disp_customer}</b>), '
-        f'составили настоящий Акт о том, что в соответствии с условиями договора и сметой выполнены следующие работы / оказаны услуги:'
-        f'</div>'
-        f'<table style="width:100%; border-collapse:collapse; margin-bottom:20px; font-size:14.5px;">'
-        f'<thead>'
-        f'<tr style="background:#f1f5f9;">'
-        f'<th style="border:1px solid #000; padding:10px; width:50px; text-align:center;">№</th>'
-        f'<th style="border:1px solid #000; padding:10px; text-align:center;">Наименование работ / услуг / статей затрат</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:95px; text-align:center;">Ед. изм.</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:85px; text-align:center;">Кол-во</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:145px; text-align:center;">Цена, ₸</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:165px; text-align:center;">Сумма, ₸</th>'
-        f'</tr>'
-        f'</thead>'
-        f'<tbody>'
-        f'{rows_html}'
-        f'<tr>'
-        f'<td colspan="5" style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700;">ИТОГО ПО АКТУ:</td>'
-        f'<td style="border:1px solid #000; padding:10px 12px; text-align:right; font-weight:700;">{total_str}</td>'
-        f'</tr>'
-        f'</tbody>'
-        f'</table>'
-        f'<div style="border:1px solid #000; padding:18px 22px; margin-bottom:22px; font-size:15px; background:#fafafa; break-inside:avoid;">'
-        f'<div style="margin-bottom:8px;"><b>Всего выполнено работ / оказано услуг на сумму:</b> {total_str} ₸</div>'
-        f'<div style="margin-bottom:8px;"><b>Сумма прописью:</b> <i>{total_words}</i></div>'
-        f'<div style="font-size:14px; color:#334155;">Работы выполнены в полном объёме, в установленные сроки. Стороны претензий друг к другу не имеют.</div>'
-        f'</div>'
-        f'<table style="width:100%; border-collapse:collapse; font-size:15px; margin-top:12px; break-inside:avoid;">'
-        f'<tr>'
-        f'<td style="width:50%; vertical-align:top; padding-right:20px;">'
-        f'Сдал (Исполнитель): ______________ / <u>{disp_executor}</u><br><br>'
-        f'<b>М.П.</b>'
-        f'</td>'
-        f'<td style="width:50%; vertical-align:top; padding-left:20px;">'
-        f'Принял (Заказчик): ______________ / <u>{disp_customer}</u><br><br>'
-        f'<b>М.П.</b>'
-        f'</td>'
-        f'</tr>'
-        f'</table>'
-    )
-
-    card_html = (
-        f'<div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
-        f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
-        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
-        f'{inner_body}'
-        f'</div>'
-    )
-
-    standalone_html = (
-        '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
-        f'<title>Акт выполненных работ № {atk_num}</title>'
-        '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }</style>'
-        '</head><body>'
-        f'{inner_body}'
-        '</body></html>'
-    )
-    return card_html, standalone_html, total_sum
 
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
@@ -630,8 +486,8 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
-if "print_trigger_seq" not in st.session_state:
-    st.session_state["print_trigger_seq"] = 0
+if "print_open_seq" not in st.session_state:
+    st.session_state["print_open_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -645,8 +501,8 @@ def clear_chat_action():
     st.session_state["chat_messages"] = []
     trigger_done_popup()
 
-def trigger_print_action():
-    st.session_state["print_trigger_seq"] += 1
+def open_print_page_action():
+    st.session_state["print_open_seq"] += 1
     trigger_done_popup()
 
 # =========================================================
@@ -797,19 +653,18 @@ else:
 ai_slot = st.container()
 
 # =========================================================
-# 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ И ДОХОДОВ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ / АТК
+# 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ И ДОХОДОВ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 # =========================================================
-tab_blank, tab_edit, tab_cf, tab_atk = st.tabs([
+tab_blank, tab_edit, tab_cf = st.tabs([
     "Бланк сметы № 1-СМ",
     "Редактор статей затрат",
-    "Платёжный календарь",
-    "Акт выполненных работ (АТК)"
+    "Платёжный календарь"
 ])
 
 with tab_edit:
     with st.container(border=True):
         st.markdown("#### Расходы по смете")
-        st.caption("Меняйте количество, плановую цену и фактические оплаты прямо в таблице — бланк, АТК и прогнозы пересчитаются сразу.")
+        st.caption("Меняйте количество, плановую цену и фактические оплаты прямо в таблице — бланк и прогнозы пересчитаются сразу.")
         edited_df = st.data_editor(
             df_smeta[["Неделя", "Раздел", "Наименование", "Ед. изм.", "Кол-во", "Цена", "Факт"]],
             use_container_width=True,
@@ -1105,29 +960,38 @@ with tab_blank:
     pr_col.button(
         "Печать",
         key="btn_print_smeta",
-        on_click=trigger_print_action,
+        on_click=open_print_page_action,
         use_container_width=True
     )
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
-    if st.session_state["print_trigger_seq"] > 0:
-        p_seq = st.session_state["print_trigger_seq"]
+    if st.session_state["print_open_seq"] > 0:
+        p_seq = st.session_state["print_open_seq"]
+        b64_html = base64.b64encode(full_standalone_html.encode("utf-8")).decode("ascii")
         components.html(
             f"""
-            <!-- trigger-{p_seq} -->
+            <!-- open-{p_seq} -->
             <script>
-                setTimeout(function() {{
-                    try {{
-                        if (window.parent && typeof window.parent.print === "function") {{
-                            window.parent.print();
-                        }} else {{
-                            window.print();
-                        }}
-                    }} catch (e) {{
-                        window.print();
+                (function() {{
+                    var b64 = "{b64_html}";
+                    var binary = atob(b64);
+                    var bytes = new Uint8Array(binary.length);
+                    for (var i = 0; i < binary.length; i++) {{
+                        bytes[i] = binary.charCodeAt(i);
                     }}
-                }}, 150);
+                    var blob = new Blob([bytes], {{ type: "text/html;charset=utf-8" }});
+                    var url = URL.createObjectURL(blob);
+                    var win = window.open(url, "_blank");
+                    if (!win) {{
+                        var a = document.createElement("a");
+                        a.href = url;
+                        a.target = "_blank";
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                    }}
+                }})();
             </script>
             """,
             height=0,
@@ -1321,39 +1185,6 @@ with tab_cf:
             cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
-
-# --- ВКЛАДКА 4: АКТ ВЫПОЛНЕННЫХ РАБОТ (АТК) ---
-with tab_atk:
-    with st.container(border=True):
-        st.markdown("#### Параметры Акта выполненных работ (АТК)")
-        a1, a2, a3, a4 = st.columns([0.9, 1.0, 1.3, 1.4], vertical_alignment="bottom")
-        atk_num = a1.text_input("Номер АТК №", value=f"{doc_num}-АТК")
-        atk_date = a2.text_input("Дата АТК", value=doc_date)
-        contract_ref = a3.text_input("Договор № / основание", value="Договор № 1", placeholder="Например: Договор № 12 от 01.12.2026")
-        use_fact_in_atk = a4.toggle("Брать суммы по «Факт» (если > 0)", value=False, on_change=trigger_done_popup)
-
-    atk_card_html, atk_standalone_html, atk_total = build_atk_html(
-        atk_num=atk_num,
-        atk_date=atk_date,
-        contract_ref=contract_ref,
-        project=project_name,
-        customer=customer_name,
-        executor=executor_name,
-        df_items=active_smeta,
-        use_fact_amount=use_fact_in_atk
-    )
-
-    _, atk_dl_col = st.columns([4.2, 1.4])
-    atk_dl_col.download_button(
-        label="Скачать АТК (.html)",
-        data=atk_standalone_html.encode("utf-8"),
-        file_name=f"ATK_{atk_num}.html",
-        mime="text/html",
-        on_click=trigger_done_popup,
-        use_container_width=True
-    )
-
-    st.markdown(atk_card_html, unsafe_allow_html=True)
 
 # --- ОДНОРАЗОВЫЙ ПОПАП «ВЫПОЛНЕНО» ---
 if time.time() <= st.session_state.get("popup_until", 0.0):
