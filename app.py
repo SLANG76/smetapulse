@@ -614,7 +614,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         '<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">'
         f'<title>Смета доходов и расходов № {doc_num}</title>'
         '<style>'
-        '@page { size: A4 portrait; margin: 8mm; }'
+        '@page { size: A4; margin: 8mm; }'
         'body { margin: 16px; background: #fff; color: #000; font-family: \'Open Sans\', Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; word-break: normal; overflow-wrap: break-word; }'
         '@media print { body { margin: 0; } }'
         '</style>'
