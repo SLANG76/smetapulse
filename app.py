@@ -1,6 +1,7 @@
 import io
 import os
 import time
+import json
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -99,6 +100,27 @@ footer {
     pointer-events: none;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
+}
+.sm-direct-print-btn {
+    width: 100%;
+    height: 2.5rem;
+    background-color: #FFFFFF;
+    color: #31333F;
+    border: 1px solid rgba(49, 51, 63, 0.2);
+    border-radius: 0.5rem;
+    font-family: "Source Sans Pro", sans-serif;
+    font-size: 1rem;
+    font-weight: 400;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.sm-direct-print-btn:hover {
+    border-color: #FF4B4B;
+    color: #FF4B4B;
+}
+.sm-direct-print-btn:active {
+    background-color: #FF4B4B;
+    color: #FFFFFF;
 }
 @media (max-width: 768px) {
     .block-container {
@@ -390,10 +412,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     disp_customer = customer if customer.strip() else "_______________________________"
     disp_executor = executor if executor.strip() else "_______________________________"
 
-    html = (
-        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
-        f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
-        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
+    inner_body = (
         f'<div style="text-align:center; font-size:21px; font-weight:700; margin-bottom:8px;">'
         f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{doc_num}</u>'
         f'</div>'
@@ -459,9 +478,26 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         f'</td>'
         f'</tr>'
         f'</table>'
+    )
+
+    card_html = (
+        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
+        f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
+        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
+        f'{inner_body}'
         f'</div>'
     )
-    return html, total_expenses, profit, margin
+
+    standalone_html = (
+        '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
+        f'<title>Смета доходов и расходов № {doc_num}</title>'
+        '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }</style>'
+        '</head><body>'
+        f'{inner_body}'
+        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 120); };</script>'
+        '</body></html>'
+    )
+    return card_html, standalone_html, total_expenses, profit, margin
 
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
@@ -471,8 +507,6 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
-if "print_seq" not in st.session_state:
-    st.session_state["print_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -484,10 +518,6 @@ def set_ai_mode(mode_name):
 
 def clear_chat_action():
     st.session_state["chat_messages"] = []
-    trigger_done_popup()
-
-def trigger_print_action():
-    st.session_state["print_seq"] += 1
     trigger_done_popup()
 
 # =========================================================
@@ -922,7 +952,7 @@ if st.session_state["ai_mode"] is not None:
 
 # --- ВКЛАДКА 1: БЛАНК СМЕТЫ ---
 with tab_blank:
-    blank_html, total_exp, net_profit, margin_pct = build_printable_html(
+    blank_html, full_standalone_html, total_exp, net_profit, margin_pct = build_printable_html(
         doc_num=doc_num,
         project=project_name,
         doc_date=doc_date,
@@ -933,21 +963,6 @@ with tab_blank:
         total_income=effective_income
     )
 
-    clean_doc_html = (
-        f'<div style="background:#ffffff; padding:28px 36px; color:#000000; '
-        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
-        f'{blank_html.split(">", 1)[1][:-6]}'
-    )
-
-    full_standalone_html = (
-        '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
-        '<title>Смета доходов и расходов</title>'
-        '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 0; background: #fff; }</style>'
-        '</head><body>'
-        f'{clean_doc_html}'
-        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 150); };</script>'
-        '</body></html>'
-    )
     _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8])
     dl_col.download_button(
         label="Скачать бланк (.html)",
@@ -957,50 +972,42 @@ with tab_blank:
         on_click=trigger_done_popup,
         use_container_width=True
     )
-    pr_col.button(
-        "Печать",
-        key="btn_print_smeta",
-        on_click=trigger_print_action,
-        use_container_width=True
-    )
+    with pr_col:
+        st.markdown('<div id="sm-print-trigger-host"></div>', unsafe_allow_html=True)
 
-    if st.session_state["print_seq"] > 0:
-        import json
-        doc_payload = json.dumps(full_standalone_html)
-        components.html(
-            f"""
-            <script>
-            (function() {{
-                const htmlContent = {doc_payload};
-                const printWin = window.open("", "_blank", "width=960,height=800");
-                if (printWin) {{
-                    printWin.document.open();
-                    printWin.document.write(htmlContent);
-                    printWin.document.close();
+    payload_json = json.dumps(full_standalone_html)
+    components.html(
+        f"""
+        <script>
+        (function() {{
+            const htmlDoc = {payload_json};
+            const pDoc = window.parent.document;
+            const host = pDoc.getElementById("sm-print-trigger-host");
+            if (!host) return;
+            host.innerHTML = '<button type="button" id="sm-direct-print-btn" class="sm-direct-print-btn">Печать</button>';
+            const btn = pDoc.getElementById("sm-direct-print-btn");
+            btn.onclick = function() {{
+                const win = window.open("", "_blank", "width=980,height=820");
+                if (win) {{
+                    win.document.open();
+                    win.document.write(htmlDoc);
+                    win.document.close();
                 }} else {{
-                    const iframe = document.createElement("iframe");
-                    iframe.style.position = "fixed";
-                    iframe.style.right = "0";
-                    iframe.style.bottom = "0";
-                    iframe.style.width = "0";
-                    iframe.style.height = "0";
-                    iframe.style.border = "0";
-                    document.body.appendChild(iframe);
-                    iframe.contentDocument.open();
-                    iframe.contentDocument.write(htmlContent);
-                    iframe.contentDocument.close();
-                    iframe.onload = function() {{
-                        iframe.contentWindow.focus();
-                        iframe.contentWindow.print();
-                        setTimeout(function() {{ iframe.remove(); }}, 2000);
-                    }};
+                    const blob = new Blob([htmlDoc], {{ type: "text/html;charset=utf-8" }});
+                    const url = URL.createObjectURL(blob);
+                    const a = pDoc.createElement("a");
+                    a.href = url;
+                    a.target = "_blank";
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 4000);
                 }}
-            }})();
-            </script>
-            """,
-            height=0,
-            width=0
-        )
+            }};
+        }})();
+        </script>
+        """,
+        height=0,
+        width=0
+    )
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
