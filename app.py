@@ -22,12 +22,20 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- СТИЛИ: ТЁМНЫЕ БОКОВЫЕ ПОЛЯ И ЧИСТО БЕЛАЯ ЦЕНТРАЛЬНАЯ ЧАСТЬ ---
+# --- ПОДКЛЮЧЕНИЕ ШРИФТОВ OPEN SANS И FUTURA + УВЕЛИЧЕННЫЕ РАЗМЕРЫ ---
 st.markdown("""
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Futura:wght@500;600;700&family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
+:root {
+    --font-heading: "Futura", "Century Gothic", "Trebuchet MS", Arial, sans-serif;
+    --font-body: "Open Sans", Arial, Helvetica, sans-serif;
+}
 [data-testid="stAppViewContainer"],
 .stApp {
     background-color: #94A3B8 !important;
+    font-family: var(--font-body) !important;
 }
 [data-testid="stMain"] {
     background: transparent !important;
@@ -45,15 +53,64 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
     border: 1px solid #CBD5E1 !important;
     border-radius: 14px !important;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
-    padding: 0.35rem !important;
+    padding: 0.45rem !important;
+}
+html, body, p, span, div, label, li, td, th, input, textarea, select, button,
+[class*="css"], [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {
+    font-family: var(--font-body) !important;
 }
 html, body, [class*="css"] {
-    font-size: 16px;
+    font-size: 18px !important;
+}
+p, li, label, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {
+    font-size: 18px !important;
+    line-height: 1.5 !important;
+}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {
+    font-size: 16px !important;
+    line-height: 1.4 !important;
+}
+h1, h2, h3, h4, h5, h6,
+[data-testid="stHeading"] h1,
+[data-testid="stHeading"] h2,
+[data-testid="stHeading"] h3,
+[data-testid="stHeading"] h4,
+[data-testid="stHeading"] h5,
+[data-testid="stHeading"] h6 {
+    font-family: var(--font-heading) !important;
+    letter-spacing: 0.01em;
+}
+h2, [data-testid="stHeading"] h2 {
+    font-size: 36px !important;
+    font-weight: 700 !important;
+}
+h4, [data-testid="stHeading"] h4 {
+    font-size: 24px !important;
+    font-weight: 700 !important;
+}
+h5, [data-testid="stHeading"] h5 {
+    font-size: 21px !important;
+    font-weight: 700 !important;
+}
+button, [data-testid="baseButton-secondary"], [data-testid="baseButton-primary"],
+[data-testid="stDownloadButton"] button {
+    font-family: var(--font-body) !important;
+    font-size: 17px !important;
+    font-weight: 600 !important;
+}
+input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {
+    font-family: var(--font-body) !important;
+    font-size: 17px !important;
 }
 button[data-baseweb="tab"] {
-    font-size: 16px !important;
+    font-family: var(--font-heading) !important;
+    font-size: 19px !important;
     font-weight: 600 !important;
-    padding: 10px 20px !important;
+    padding: 12px 22px !important;
+}
+[data-testid="stDataFrame"] * {
+    font-family: var(--font-body) !important;
+    font-size: 16.5px !important;
 }
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
@@ -92,8 +149,9 @@ footer {
     color: #065F46;
     border: 2px solid #10B981;
     border-radius: 16px;
-    padding: 20px 44px;
-    font-size: 24px;
+    padding: 22px 48px;
+    font-family: var(--font-heading) !important;
+    font-size: 26px !important;
     font-weight: 800;
     white-space: nowrap;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
@@ -109,7 +167,7 @@ footer {
         left: 50%;
         bottom: 18px;
         padding: 16px 28px;
-        font-size: 20px;
+        font-size: 22px !important;
     }
 }
 @page {
@@ -131,11 +189,9 @@ footer {
         margin: 0 !important;
         max-width: 100% !important;
     }
-    /* Полностью убираем из потока всё, что не содержит бланк сметы */
     .block-container *:not(:has(#printable-smeta-doc)):not(#printable-smeta-doc):not(#printable-smeta-doc *) {
         display: none !important;
     }
-    /* Сбрасываем отступы, рамки и трансформы у всех родительских контейнеров бланка */
     div:has(#printable-smeta-doc),
     section:has(#printable-smeta-doc) {
         margin: 0 !important;
@@ -376,20 +432,20 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
             inc_amt_str = f"{inc_amt:,.2f}".replace(",", " ")
             inc_rows_html += (
                 f'<tr>'
-                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">{idx + 1}</td>'
-                f'<td style="border:1px solid #000; padding:8px 12px; text-align:left;">{basis}</td>'
-                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">Нед. {w_val}</td>'
-                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">{inc_amt_str}</td>'
+                f'<td style="border:1px solid #000; padding:9px 11px; text-align:center;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:9px 13px; text-align:left;">{basis}</td>'
+                f'<td style="border:1px solid #000; padding:9px 11px; text-align:center;">Нед. {w_val}</td>'
+                f'<td style="border:1px solid #000; padding:9px 13px; text-align:right; font-weight:700;">{inc_amt_str}</td>'
                 f'</tr>'
             )
 
     if not inc_rows_html:
         inc_rows_html = (
             f'<tr>'
-            f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">1</td>'
-            f'<td style="border:1px solid #000; padding:8px 12px; text-align:left;">Общий бюджет / планируемые доходы по проекту</td>'
-            f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">—</td>'
-            f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">{f"{float(total_income):,.2f}".replace(",", " ")}</td>'
+            f'<td style="border:1px solid #000; padding:9px 11px; text-align:center;">1</td>'
+            f'<td style="border:1px solid #000; padding:9px 13px; text-align:left;">Общий бюджет / планируемые доходы по проекту</td>'
+            f'<td style="border:1px solid #000; padding:9px 11px; text-align:center;">—</td>'
+            f'<td style="border:1px solid #000; padding:9px 13px; text-align:right; font-weight:700;">{f"{float(total_income):,.2f}".replace(",", " ")}</td>'
             f'</tr>'
         )
 
@@ -400,7 +456,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     if valid_items.empty:
         rows_html = (
             '<tr>'
-            '<td colspan="6" style="border:1px solid #000; padding:18px; text-align:center; color:#64748b; font-size:14px;">'
+            '<td colspan="6" style="border:1px solid #000; padding:18px; text-align:center; color:#64748b; font-size:16px;">'
             'Добавьте статьи затрат во вкладке «Редактор статей затрат», загрузите Excel или включите «Использовать пример»'
             '</td>'
             '</tr>'
@@ -416,12 +472,12 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
             sum_str = f"{row_sum:,.2f}".replace(",", " ")
             rows_html += (
                 f'<tr>'
-                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{idx + 1}</td>'
-                f'<td style="border:1px solid #000; padding:9px 12px; text-align:left;">{row["Наименование"]}</td>'
-                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{row["Ед. изм."]}</td>'
-                f'<td style="border:1px solid #000; padding:9px 10px; text-align:center;">{qty_str}</td>'
-                f'<td style="border:1px solid #000; padding:9px 12px; text-align:right;">{price_str}</td>'
-                f'<td style="border:1px solid #000; padding:9px 12px; text-align:right; font-weight:700;">{sum_str}</td>'
+                f'<td style="border:1px solid #000; padding:10px 11px; text-align:center;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:10px 13px; text-align:left;">{row["Наименование"]}</td>'
+                f'<td style="border:1px solid #000; padding:10px 11px; text-align:center;">{row["Ед. изм."]}</td>'
+                f'<td style="border:1px solid #000; padding:10px 11px; text-align:center;">{qty_str}</td>'
+                f'<td style="border:1px solid #000; padding:10px 13px; text-align:right;">{price_str}</td>'
+                f'<td style="border:1px solid #000; padding:10px 13px; text-align:right; font-weight:700;">{sum_str}</td>'
                 f'</tr>'
             )
 
@@ -438,65 +494,68 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     disp_customer = customer if customer.strip() else "_______________________________"
     disp_executor = executor if executor.strip() else "_______________________________"
 
+    h_font = "Futura, 'Century Gothic', 'Trebuchet MS', Arial, sans-serif"
+    b_font = "'Open Sans', Arial, Helvetica, sans-serif"
+
     html = (
         f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
         f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
-        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
-        f'<div style="text-align:center; font-size:21px; font-weight:700; margin-bottom:8px;">'
+        f'font-family:{b_font}; font-size:17px; line-height:1.55;">'
+        f'<div style="text-align:center; font-family:{h_font}; font-size:25px; font-weight:700; margin-bottom:8px;">'
         f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{doc_num}</u>'
         f'</div>'
-        f'<div style="text-align:center; font-size:15px; margin-bottom:26px;">'
+        f'<div style="text-align:center; font-size:17px; margin-bottom:26px;">'
         f'по проекту: «<u><b>{disp_project}</b></u>» от «<u>{doc_date}</u>» г.'
         f'</div>'
         f'<div style="margin-bottom:8px;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
         f'<div style="margin-bottom:22px;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
-        f'<div style="font-weight:700; font-size:15.5px; margin-bottom:8px;">I. Доходы и поступления</div>'
-        f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:14.5px;">'
+        f'<div style="font-family:{h_font}; font-weight:700; font-size:19px; margin-bottom:8px;">I. Доходы и поступления</div>'
+        f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:16.5px;">'
         f'<thead>'
         f'<tr style="background:#f1f5f9;">'
-        f'<th style="border:1px solid #000; padding:9px; width:50px; text-align:center;">№</th>'
-        f'<th style="border:1px solid #000; padding:9px; text-align:center;">Источник / основание поступления</th>'
-        f'<th style="border:1px solid #000; padding:9px; width:110px; text-align:center;">Срок</th>'
-        f'<th style="border:1px solid #000; padding:9px; width:165px; text-align:center;">Сумма, ₸</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:55px; text-align:center;">№</th>'
+        f'<th style="border:1px solid #000; padding:10px; text-align:center;">Источник / основание поступления</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:120px; text-align:center;">Срок</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:180px; text-align:center;">Сумма, ₸</th>'
         f'</tr>'
         f'</thead>'
         f'<tbody>'
         f'{inc_rows_html}'
         f'<tr>'
-        f'<td colspan="3" style="border:1px solid #000; padding:9px 14px; text-align:right; font-weight:700;">ИТОГО ДОХОДЫ:</td>'
-        f'<td style="border:1px solid #000; padding:9px 12px; text-align:right; font-weight:700;">{inc_str}</td>'
+        f'<td colspan="3" style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700;">ИТОГО ДОХОДЫ:</td>'
+        f'<td style="border:1px solid #000; padding:10px 13px; text-align:right; font-weight:700;">{inc_str}</td>'
         f'</tr>'
         f'</tbody>'
         f'</table>'
-        f'<div style="font-weight:700; font-size:15.5px; margin-bottom:8px;">II. Расходы по смете</div>'
-        f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:14.5px;">'
+        f'<div style="font-family:{h_font}; font-weight:700; font-size:19px; margin-bottom:8px;">II. Расходы по смете</div>'
+        f'<table style="width:100%; border-collapse:collapse; margin-bottom:22px; font-size:16.5px;">'
         f'<thead>'
         f'<tr style="background:#f1f5f9;">'
-        f'<th style="border:1px solid #000; padding:10px; width:50px; text-align:center;">№</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:55px; text-align:center;">№</th>'
         f'<th style="border:1px solid #000; padding:10px; text-align:center;">Наименование статьи затрат</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:95px; text-align:center;">Ед. изм.</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:85px; text-align:center;">Кол-во</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:145px; text-align:center;">Цена, ₸</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:165px; text-align:center;">Сумма, ₸</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:105px; text-align:center;">Ед. изм.</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:95px; text-align:center;">Кол-во</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:160px; text-align:center;">Цена, ₸</th>'
+        f'<th style="border:1px solid #000; padding:10px; width:180px; text-align:center;">Сумма, ₸</th>'
         f'</tr>'
         f'</thead>'
         f'<tbody>'
         f'{rows_html}'
         f'<tr>'
         f'<td colspan="5" style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700;">ИТОГО РАСХОДЫ:</td>'
-        f'<td style="border:1px solid #000; padding:10px 12px; text-align:right; font-weight:700;">{exp_str}</td>'
+        f'<td style="border:1px solid #000; padding:10px 13px; text-align:right; font-weight:700;">{exp_str}</td>'
         f'</tr>'
         f'</tbody>'
         f'</table>'
-        f'<div style="border:1px solid #000; padding:20px 24px; margin-bottom:36px; font-size:15px; background:#fafafa; break-inside:avoid;">'
+        f'<div style="border:1px solid #000; padding:20px 24px; margin-bottom:36px; font-size:17px; background:#fafafa; break-inside:avoid;">'
         f'<div style="margin-bottom:10px;"><b>Общий бюджет / Доходы:</b> {inc_str} ₸</div>'
         f'<div style="margin-bottom:10px;"><b>Итого затраты:</b> {exp_str} ₸</div>'
-        f'<div style="margin-bottom:10px; color:{profit_color}; font-weight:700; font-size:16px;">'
+        f'<div style="margin-bottom:10px; color:{profit_color}; font-weight:700; font-size:18.5px;">'
         f'Планируемая чистая прибыль (Маржа {margin}%): {prof_str} ₸'
         f'</div>'
         f'<div><b>Прибыль прописью:</b> <i>{profit_words}</i></div>'
         f'</div>'
-        f'<table style="width:100%; border-collapse:collapse; font-size:15px; margin-top:12px; break-inside:avoid;">'
+        f'<table style="width:100%; border-collapse:collapse; font-size:17px; margin-top:12px; break-inside:avoid;">'
         f'<tr>'
         f'<td style="width:50%; vertical-align:top; padding-right:20px;">'
         f'Смету составил (Исполнитель): ______________ / <u>{disp_executor}</u>'
@@ -976,8 +1035,11 @@ with tab_blank:
 
     full_standalone_html = (
         '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
+        '<link rel="preconnect" href="https://fonts.googleapis.com">'
+        '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+        '<link href="https://fonts.googleapis.com/css2?family=Futura:wght@500;600;700&family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">'
         '<title>Смета доходов и расходов</title></head>'
-        '<body style="margin:24px; background:#fff;">'
+        '<body style="margin:24px; background:#fff; font-family:\'Open Sans\', Arial, sans-serif;">'
         f'{blank_html}'
         '<script>window.onload = function(){ window.print(); };</script>'
         '</body></html>'
@@ -1047,7 +1109,7 @@ with tab_cf:
                         marker=dict(size=11, color=line_colors, line=dict(width=2, color="#FFFFFF")),
                         text=[f"{v:,.0f}".replace(",", " ") for v in cf["Остаток"]],
                         textposition="top center",
-                        textfont=dict(size=12, color="#0F172A")
+                        textfont=dict(size=14, color="#0F172A")
                     ))
                     fig_cf.update_layout(barmode="group")
 
@@ -1060,6 +1122,7 @@ with tab_cf:
                         marker_color=bar_colors,
                         text=[f"{v:,.0f}".replace(",", " ") for v in cf["Остаток"]],
                         textposition="outside",
+                        textfont=dict(size=14),
                         width=0.45
                     ))
 
@@ -1075,7 +1138,8 @@ with tab_cf:
                         line=dict(color="#0284C7", width=3.5, shape="spline"),
                         marker=dict(size=11, color=point_colors, line=dict(width=2, color="#FFFFFF")),
                         text=[f"{v:,.0f}".replace(",", " ") for v in cf["Остаток"]],
-                        textposition="top center"
+                        textposition="top center",
+                        textfont=dict(size=14)
                     ))
 
                 elif chart_type == "Водопад (Cash Flow Waterfall)":
@@ -1104,7 +1168,8 @@ with tab_cf:
                         decreasing=dict(marker=dict(color="#EF4444")),
                         totals=dict(marker=dict(color="#1E3A8A")),
                         text=[f"{v:+,.0f}".replace(",", " ") if m == "relative" else f"{v:,.0f}".replace(",", " ") for v, m in zip(wf_y, wf_measure)],
-                        textposition="outside"
+                        textposition="outside",
+                        textfont=dict(size=14)
                     ))
 
                 min_y = min(0, cf["Остаток"].min())
@@ -1118,16 +1183,16 @@ with tab_cf:
                         line_width=0,
                         annotation_text="Зона кассового разрыва",
                         annotation_position="bottom left",
-                        annotation_font=dict(color="#B91C1C", size=12)
+                        annotation_font=dict(color="#B91C1C", size=14)
                     )
 
                 fig_cf.add_hline(y=0, line_dash="dash", line_color="#64748B", line_width=1.5)
                 fig_cf.update_layout(
-                    height=430,
+                    height=440,
                     plot_bgcolor="#FFFFFF",
                     paper_bgcolor="#FFFFFF",
-                    font=dict(size=13),
-                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                    font=dict(family="Open Sans, Arial, sans-serif", size=15),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=15)),
                     margin=dict(t=45, b=20, l=20, r=20)
                 )
                 st.plotly_chart(fig_cf, use_container_width=True, config={"displayModeBar": False})
@@ -1152,6 +1217,7 @@ with tab_cf:
                         fig_cat.update_traces(
                             textposition="inside",
                             textinfo="percent+label",
+                            textfont=dict(size=15),
                             marker=dict(line=dict(color="#FFFFFF", width=2))
                         )
                         fig_cat.update_layout(showlegend=False)
@@ -1162,15 +1228,16 @@ with tab_cf:
                             orientation="h",
                             marker_color="#0F766E",
                             text=[f"{v:,.0f} ₸".replace(",", " ") for v in valid_cat["План"]],
-                            textposition="auto"
+                            textposition="auto",
+                            textfont=dict(size=14)
                         ))
                         fig_cat.update_layout(yaxis=dict(autorange="reversed"))
 
                     fig_cat.update_layout(
-                        height=430,
+                        height=440,
                         plot_bgcolor="#FFFFFF",
                         paper_bgcolor="#FFFFFF",
-                        font=dict(size=13),
+                        font=dict(family="Open Sans, Arial, sans-serif", size=15),
                         margin=dict(t=45, b=20, l=15, r=15)
                     )
                     st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar": False})
