@@ -1,7 +1,6 @@
 import io
 import os
 import sqlite3
-import time
 from datetime import date
 import pandas as pd
 import numpy as np
@@ -25,112 +24,65 @@ st.set_page_config(
 
 if "print_target" not in st.session_state:
     st.session_state["print_target"] = None
-if "do_print_now" not in st.session_state:
-    st.session_state["do_print_now"] = False
-if "popup_trigger" not in st.session_state:
-    st.session_state["popup_trigger"] = 0
-if "ai_mode" not in st.session_state:
-    st.session_state["ai_mode"] = None
-if "chat_messages" not in st.session_state:
-    st.session_state["chat_messages"] = []
 
-def trigger_popup():
-    st.session_state["popup_trigger"] = time.time()
+active_print_target = st.session_state["print_target"]
 
-def set_ai_mode(mode_name):
-    st.session_state["ai_mode"] = mode_name
-    trigger_popup()
-
-def show_done_popup():
-    trig = st.session_state.get("popup_trigger", 0)
-    if trig:
-        components.html(
-            f"""
-            <script>
-            (function() {{
-                const doc = window.parent.document;
-                const id = "smetapuls-toast";
-                const old = doc.getElementById(id);
-                if (old) old.remove();
-                const toast = doc.createElement("div");
-                toast.id = id;
-                toast.innerText = "✅ Выполнено";
-                toast.style.cssText = [
-                    "position: fixed",
-                    "left: 50%",
-                    "bottom: 24px",
-                    "transform: translateX(-50%)",
-                    "z-index: 9999999",
-                    "background: #ECFDF5",
-                    "color: #065F46",
-                    "border: 2px solid #10B981",
-                    "border-radius: 16px",
-                    "padding: 16px 38px",
-                    "font-family: 'Futura', 'Century Gothic', 'Open Sans', sans-serif",
-                    "font-size: 22px",
-                    "font-weight: 800",
-                    "box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25)",
-                    "pointer-events: none",
-                    "transition: opacity 0.35s ease"
-                ].join(";");
-                doc.body.appendChild(toast);
-                setTimeout(() => {{
-                    toast.style.opacity = "0";
-                    setTimeout(() => toast.remove(), 400);
-                }}, 2000);
-            }})();
-            </script>
-            """,
-            height=0,
-            width=0,
-        )
-
-active_print_target = st.session_state.get("print_target") or "blank"
-
+# --- ДИНАМИЧЕСКИЙ CSS ДЛЯ ПЕЧАТИ ЛИБО БЛАНКА, ЛИБО ГРАФИКОВ ---
 if active_print_target == "charts":
-    print_css_block = """
-    body * {
-        visibility: hidden !important;
+    print_target_css = """
+    .block-container *:not(:has(#printable-charts-doc)):not(#printable-charts-doc):not(#printable-charts-doc *) {
+        display: none !important;
     }
-    #printable-charts-print,
-    #printable-charts-print * {
-        visibility: visible !important;
-    }
-    #printable-charts-print {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100% !important;
-        background: #FFFFFF !important;
-        padding: 12px !important;
+    div:has(#printable-charts-doc),
+    section:has(#printable-charts-doc) {
         margin: 0 !important;
-        z-index: 999999 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        gap: 0 !important;
+    }
+    #printable-charts-doc {
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
     }
     """
 else:
-    print_css_block = """
-    body * {
-        visibility: hidden !important;
+    print_target_css = """
+    .block-container *:not(:has(#printable-smeta-doc)):not(#printable-smeta-doc):not(#printable-smeta-doc *) {
+        display: none !important;
     }
-    #printable-smeta-print,
-    #printable-smeta-print * {
-        visibility: visible !important;
-    }
-    #printable-smeta-print {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100% !important;
-        background: #FFFFFF !important;
-        padding: 12px !important;
+    div:has(#printable-smeta-doc),
+    section:has(#printable-smeta-doc) {
         margin: 0 !important;
+        padding: 0 !important;
         border: none !important;
         box-shadow: none !important;
-        z-index: 999999 !important;
+        transform: none !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        gap: 0 !important;
+    }
+    #printable-smeta-doc {
+        position: static !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
     }
     """
 
-# --- СТИЛИ И ШРИФТЫ ---
+# --- ПОДКЛЮЧЕНИЕ ШРИФТОВ OPEN SANS И FUTURA + УВЕЛИЧЕННЫЕ РАЗМЕРЫ ---
 st.markdown(f"""
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -200,45 +152,29 @@ h5, [data-testid="stHeading"] h5 {{
     font-size: 21px !important;
     font-weight: 700 !important;
 }}
-/* Обычные кнопки */
+/* Кнопки: компактные отступы и адаптивный текст без обрезания с многоточием */
 button,
 [data-testid="baseButton-secondary"],
 [data-testid="baseButton-primary"],
 [data-testid="stDownloadButton"] button,
 [data-testid="stFormSubmitButton"] button {{
     font-family: var(--font-body) !important;
-    font-size: 15px !important;
+    font-size: 15.5px !important;
     font-weight: 600 !important;
-    padding: 0.45rem 0.65rem !important;
+    padding: 0.45rem 0.55rem !important;
     line-height: 1.25 !important;
     white-space: normal !important;
     height: auto !important;
-    min-height: 40px !important;
+    min-height: 44px !important;
 }}
 button p,
 [data-testid="baseButton-secondary"] p,
 [data-testid="baseButton-primary"] p,
 [data-testid="stDownloadButton"] button p,
 [data-testid="stFormSubmitButton"] button p {{
-    font-size: 15px !important;
+    font-size: 15.5px !important;
     line-height: 1.25 !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-}}
-/* Загрузчик файлов: сбрасываем кастомные размеры кнопок и отступы внутри дропзоны */
-[data-testid="stFileUploader"] section {{
-    padding: 12px 16px !important;
-    gap: 12px !important;
-}}
-[data-testid="stFileUploader"] button {{
-    min-height: 36px !important;
-    padding: 6px 14px !important;
     white-space: nowrap !important;
-}}
-[data-testid="stFileUploader"] small,
-[data-testid="stFileUploader"] span {{
-    white-space: normal !important;
 }}
 input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {{
     font-family: var(--font-body) !important;
@@ -254,13 +190,6 @@ button[data-baseweb="tab"] {{
     font-family: var(--font-body) !important;
     font-size: 16.5px !important;
 }}
-/* Скрываем лишние iframe-обёртки components.html */
-iframe[height="0"] {{
-    display: none !important;
-    height: 0 !important;
-    width: 0 !important;
-    position: absolute !important;
-}}
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
@@ -268,6 +197,56 @@ header[data-testid="stHeader"],
 #MainMenu,
 footer {{
     display: none !important;
+}}
+@keyframes bottomPopupLife {{
+    0% {{
+        opacity: 0;
+        transform: translate(-50%, 20px);
+    }}
+    12% {{
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }}
+    82% {{
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }}
+    100% {{
+        opacity: 0;
+        transform: translate(-50%, 12px);
+        visibility: hidden;
+    }}
+}}
+.bottom-done-popup {{
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 999999;
+    background: #ECFDF5;
+    color: #065F46;
+    border: 2px solid #10B981;
+    border-radius: 16px;
+    padding: 22px 48px;
+    font-family: var(--font-heading) !important;
+    font-size: 26px !important;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
+    animation: bottomPopupLife 3.2s ease forwards;
+}}
+@media (max-width: 768px) {{
+    .block-container {{
+        padding-left: 0.85rem;
+        padding-right: 0.85rem;
+        padding-top: 1rem;
+    }}
+    .bottom-done-popup {{
+        left: 50%;
+        bottom: 18px;
+        padding: 16px 28px;
+        font-size: 22px !important;
+    }}
 }}
 @page {{
     size: A4 portrait;
@@ -277,14 +256,21 @@ footer {{
     html, body,
     [data-testid="stAppViewContainer"],
     [data-testid="stMain"],
-    .stApp,
-    .block-container {{
+    .stApp {{
         background: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
         overflow: visible !important;
     }}
-    {print_css_block}
+    .block-container {{
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+    }}
+    {print_target_css}
+    .bottom-done-popup {{
+        display: none !important;
+    }}
 }}
 </style>
 """, unsafe_allow_html=True)
@@ -488,39 +474,24 @@ def get_gemini_api_key():
 def get_cached_gemini_client(api_key: str):
     return genai.Client(api_key=api_key)
 
-def call_gemini_safe(api_key: str, prompt: str, system_instruction: str = "", max_tokens: int = 450):
-    client = get_cached_gemini_client(api_key)
-    models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
-    last_err = None
-    for model_name in models_to_try:
-        try:
-            cfg = types.GenerateContentConfig(
-                temperature=0.35,
-                max_output_tokens=max_tokens,
-            )
-            if system_instruction:
-                cfg.system_instruction = system_instruction
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=cfg
-            )
-            if resp and resp.text and resp.text.strip():
-                return resp.text.strip(), None
-        except Exception as e:
-            last_err = f"{type(e).__name__}: {e}"
-            continue
-    return None, last_err or "Пустой ответ от модели"
-
 @st.cache_data(ttl=600, show_spinner=False)
 def get_cached_cfo_summary(api_key: str, doc_num: str, effective_income: float, total_exp_val: float, net_profit_val: float, margin_pct_val: float, gap_weeks_str: str, min_balance: float):
+    client = get_cached_gemini_client(api_key)
     prompt = (
         f"Кратко (2-3 предложения) прокомментируй как финансовый директор смету №{doc_num}: "
         f"доходы {effective_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
         f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
     )
-    txt, _ = call_gemini_safe(api_key, prompt, max_tokens=220)
-    return txt or ""
+    resp = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            temperature=0.2,
+            max_output_tokens=220,
+            thinking_config=types.ThinkingConfig(thinking_budget=0)
+        )
+    )
+    return resp.text.strip() if resp.text else ""
 
 # --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА (ДОХОДЫ + РАСХОДЫ) ---
 def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income):
@@ -605,7 +576,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     b_font = "'Open Sans', Arial, Helvetica, sans-serif"
 
     html = (
-        f'<div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
+        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
         f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
         f'font-family:{b_font}; font-size:17px; line-height:1.55;">'
         f'<div style="text-align:center; font-family:{h_font}; font-size:25px; font-weight:700; margin-bottom:8px;">'
@@ -677,6 +648,17 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     )
     return html, total_expenses, profit, margin
 
+if "ai_mode" not in st.session_state:
+    st.session_state["ai_mode"] = None
+if "popup_counter" not in st.session_state:
+    st.session_state["popup_counter"] = 0
+if "chat_messages" not in st.session_state:
+    st.session_state["chat_messages"] = []
+
+def set_ai_mode(mode_name):
+    st.session_state["ai_mode"] = mode_name
+    st.session_state["popup_counter"] += 1
+
 # =========================================================
 # 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
 # =========================================================
@@ -691,6 +673,10 @@ with st.container(border=True):
 
 ex_s, ex_i, ex_meta = get_example_data()
 base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
+
+if st.session_state.get("do_print"):
+    st.session_state["do_print"] = False
+    components.html("<script>setTimeout(function(){ window.parent.print(); }, 250);</script>", height=0, width=0)
 
 if "income_source_sig" not in st.session_state:
     st.session_state["income_source_sig"] = None
@@ -738,12 +724,12 @@ with col_ai:
         )
         current_cash = st.number_input("Начальный баланс счёта (₸)", value=float(base_meta["cash"]), step=100000.0)
 
-        b1, b2, b3 = st.columns([1, 0.96, 1.18])
+        b1, b2, b3 = st.columns([1, 0.96, 1.14])
         b1.button("Проверить разрыв", on_click=set_ai_mode, args=("gap",), use_container_width=True)
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
         b3.button("План действий (ИИ)", on_click=set_ai_mode, args=("plan",), use_container_width=True)
 
-# --- ЧТЕНИЕ ДАННЫХ ---
+# --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
 if uploaded_file is not None:
     try:
         excel_dict = pd.read_excel(uploaded_file, sheet_name=None)
@@ -798,6 +784,7 @@ if st.session_state["income_source_sig"] != source_sig:
     st.session_state["income_source_sig"] = source_sig
     st.session_state["income_editor_df"] = df_income[["Неделя", "Сумма", "Основание платежа"]].copy()
 
+# --- СИНХРОНИЗАЦИЯ ПОЛЯ «БЮДЖЕТ / ДОХОДЫ» С ТАБЛИЦЕЙ ДОХОДОВ ---
 current_income_sum = float(st.session_state["income_editor_df"]["Сумма"].fillna(0.0).sum())
 auto_sync_income = use_example or (uploaded_file is not None) or (current_income_sum > 0)
 
@@ -816,10 +803,13 @@ else:
         key="budget_manual"
     )
 
+# =========================================================
+# МЕСТО ДЛЯ РЕЗУЛЬТАТА AI-ПРОВЕРКИ (СРАЗУ ПОД КНОПКАМИ)
+# =========================================================
 ai_slot = st.container()
 
 # =========================================================
-# 3. ВКЛАДКИ
+# 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ И ДОХОДОВ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 # =========================================================
 tab_blank, tab_edit, tab_cf = st.tabs([
     "Бланк сметы № 1-СМ",
@@ -864,6 +854,7 @@ with tab_edit:
         )
         st.session_state["income_editor_df"] = edited_income_df.copy()
 
+# --- ПРИВЕДЕНИЕ ДОХОДОВ И РАСЧЁТ ИТОГОВЫХ ДОХОДОВ ---
 active_income = st.session_state["income_editor_df"].copy()
 if active_income.empty:
     active_income = pd.DataFrame([[1, 0.0, "Поступление по договору"]], columns=["Неделя", "Сумма", "Основание платежа"])
@@ -877,6 +868,7 @@ if use_example or uploaded_file is not None or income_sum_from_table > 0:
 else:
     effective_income = float(total_budget_income)
 
+# --- РАСЧЁТЫ ПО АКТУАЛЬНОЙ ТАБЛИЦЕ ---
 active_smeta = edited_df.dropna(subset=["Наименование"]).copy()
 active_smeta["Неделя"] = active_smeta["Неделя"].fillna(1).astype(int)
 active_smeta["Ед. изм."] = active_smeta["Ед. изм."].fillna("компл.")
@@ -955,31 +947,38 @@ def generate_ai_reply(user_question):
     snapshot = build_smeta_snapshot()
 
     if api_key:
-        history_txt = "\n".join(
-            [f"{'Пользователь' if m['role'] == 'user' else 'Ассистент'}: {m['content']}" for m in st.session_state["chat_messages"][-4:]]
-        )
-        prompt = (
-            f"ДАННЫЕ СМЕТЫ:\n{snapshot}\n\n"
-            f"КОНТЕКСТ:\n{history_txt}\n\n"
-            f"ВОПРОС: {user_question}"
-        )
-        txt, err = call_gemini_safe(
-            api_key=api_key,
-            prompt=prompt,
-            system_instruction=(
-                "Ты финансовый ассистент «СметаПульс». Отвечай по-русски кратко, чётко и по делу, "
-                "с точными расчётами в ₸ по цифрам сметы."
-            ),
-            max_tokens=450
-        )
-        if txt:
-            return txt
-        return f"⚠️ Ошибка обращения к Gemini API: `{err}`."
+        try:
+            client = get_cached_gemini_client(api_key)
+            history_txt = "\n".join(
+                [f"{'Пользователь' if m['role'] == 'user' else 'Ассистент'}: {m['content']}" for m in st.session_state["chat_messages"][-4:]]
+            )
+            prompt = (
+                f"ДАННЫЕ СМЕТЫ:\n{snapshot}\n\n"
+                f"КОНТЕКСТ:\n{history_txt}\n\n"
+                f"ВОПРОС: {user_question}"
+            )
+            resp = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        "Ты финансовый ассистент «СметаПульс». Отвечай по-русски кратко, чётко и по делу, "
+                        "с точными расчётами в ₸ по цифрам сметы."
+                    ),
+                    temperature=0.35,
+                    max_output_tokens=450,
+                    thinking_config=types.ThinkingConfig(thinking_budget=0)
+                )
+            )
+            if resp.text and resp.text.strip():
+                return resp.text.strip()
+        except Exception as e:
+            return f"⚠️ Ошибка обращения к Gemini API: `{type(e).__name__}: {e}`. Проверьте `GEMINI_API_KEY` в настройках Secrets."
 
     q_low = user_question.lower().strip()
     if any(w in q_low for w in ["как дела", "привет", "здравствуй", "кто ты"]):
         return (
-            "Привет! Ключ `GEMINI_API_KEY` не найден, поэтому работаю в локальном режиме. "
+            "Привет! Ключ `GEMINI_API_KEY` пока не найден, поэтому работаю в локальном расчётном режиме. "
             "Задайте вопрос по плану действий или сценариям «что если»."
         )
     if "бюджет" in q_low and ("0" in q_low or "ноль" in q_low):
@@ -1044,19 +1043,22 @@ if st.session_state["ai_mode"] is not None:
 
                     api_key = get_gemini_api_key()
                     if api_key:
-                        cfo_txt = get_cached_cfo_summary(
-                            api_key, doc_num, float(effective_income), float(total_exp_val),
-                            float(net_profit_val), float(margin_pct_val), gap_weeks_str, float(min_balance)
-                        )
-                        if cfo_txt:
-                            st.caption(f"Комментарий AI-аналитика: {cfo_txt}")
+                        try:
+                            cfo_txt = get_cached_cfo_summary(
+                                api_key, doc_num, float(effective_income), float(total_exp_val),
+                                float(net_profit_val), float(margin_pct_val), gap_weeks_str, float(min_balance)
+                            )
+                            if cfo_txt:
+                                st.caption(f"Комментарий AI-аналитика: {cfo_txt}")
+                        except Exception as e:
+                            st.caption(f"Комментарий AI-аналитика недоступен: {e}")
 
+                    # --- СТАТИЧНЫЙ ПРОКРУЧИВАЕМЫЙ ЧАТ С ИИ ВНУТРИ ПЛАНА ДЕЙСТВИЙ ---
                     st.markdown("---")
-                    ch_top_l, ch_top_r = st.columns([4, 1.2], vertical_alignment="center")
+                    ch_top_l, ch_top_r = st.columns([4, 1], vertical_alignment="center")
                     ch_top_l.markdown("##### Чат с ИИ по плану действий")
                     if ch_top_r.button("Очистить чат", key="clear_plan_chat", use_container_width=True):
                         st.session_state["chat_messages"] = []
-                        trigger_popup()
                         st.rerun()
 
                     chat_scroll_box = st.container(height=280, border=True)
@@ -1068,7 +1070,7 @@ if st.session_state["ai_mode"] is not None:
                                 st.markdown(msg["content"])
 
                     with st.form("plan_ai_chat_form", clear_on_submit=True):
-                        in_col, btn_col = st.columns([4.8, 1.4], vertical_alignment="bottom")
+                        in_col, btn_col = st.columns([5, 1.2], vertical_alignment="bottom")
                         plan_q = in_col.text_input(
                             "Вопрос по плану действий",
                             placeholder="Напишите вопрос по плану или сценарий «что если»...",
@@ -1082,8 +1084,13 @@ if st.session_state["ai_mode"] is not None:
                         with st.spinner("ИИ рассчитывает ответ..."):
                             reply_txt = generate_ai_reply(q_clean)
                         st.session_state["chat_messages"].append({"role": "assistant", "content": reply_txt})
-                        trigger_popup()
+                        st.session_state["popup_counter"] += 1
                         st.rerun()
+
+    st.markdown(
+        f'<div class="bottom-done-popup" data-run="{st.session_state["popup_counter"]}">✅ Выполнено</div>',
+        unsafe_allow_html=True
+    )
 
 # --- ВКЛАДКА 1: БЛАНК СМЕТЫ ---
 with tab_blank:
@@ -1109,7 +1116,7 @@ with tab_blank:
         '<script>window.onload = function(){ window.print(); };</script>'
         '</body></html>'
     )
-    _, dl_col, pr_col = st.columns([3.2, 1.35, 1.0])
+    _, dl_col, pr_col = st.columns([3.3, 1.25, 0.85])
     dl_col.download_button(
         label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
@@ -1119,15 +1126,14 @@ with tab_blank:
     )
     if pr_col.button("Печать", type="primary", use_container_width=True):
         st.session_state["print_target"] = "blank"
-        st.session_state["do_print_now"] = True
-        trigger_popup()
+        st.session_state["do_print"] = True
         st.rerun()
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
-# --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ ---
+# --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ С ВЫБОРОМ ПОДХОДЯЩЕГО ТИПА ГРАФИКА И ПЕЧАТЬЮ ---
 with tab_cf:
-    cf_top_l, cf_top_r = st.columns([4.0, 1.35], vertical_alignment="center")
+    cf_top_l, cf_top_r = st.columns([4.2, 1.1], vertical_alignment="center")
     with cf_top_l:
         if not gap_rows.empty:
             st.error(f"Прогнозируется кассовый разрыв на неделях: {gap_weeks_str}. Нехватка средств составит {fmt(abs(min_balance))}.")
@@ -1136,11 +1142,11 @@ with tab_cf:
     with cf_top_r:
         if st.button("Печать графиков", key="print_charts_btn", type="primary", use_container_width=True):
             st.session_state["print_target"] = "charts"
-            st.session_state["do_print_now"] = True
-            trigger_popup()
+            st.session_state["do_print"] = True
             st.rerun()
 
     if "Неделя" in cf.columns and not cf.empty:
+        st.markdown('<div id="printable-charts-doc">', unsafe_allow_html=True)
         g_col1, g_col2 = st.columns([1.65, 1])
 
         with g_col1:
@@ -1324,64 +1330,7 @@ with tab_cf:
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
-# --- СКРЫТЫЕ КОНТЕЙНЕРЫ ТОЛЬКО ДЛЯ ПЕЧАТИ ---
-st.markdown(f'<div id="printable-smeta-print" style="display:none;">{blank_html}</div>', unsafe_allow_html=True)
-
-cf_print_rows = ""
-if "Неделя" in cf.columns and not cf.empty:
-    for _, r in cf.iterrows():
-        w_i = int(r["Неделя"])
-        inc_v = f"{float(r['Сумма']):,.0f} ₸".replace(",", " ")
-        exp_v = f"{float(r['Расход_прогноз']):,.0f} ₸".replace(",", " ")
-        rem_v = f"{float(r['Остаток']):,.0f} ₸".replace(",", " ")
-        rem_col = "#DC2626" if float(r["Остаток"]) < 0 else "#0F172A"
-        cf_print_rows += (
-            f"<tr>"
-            f"<td style='border:1px solid #000;padding:8px;text-align:center;'>Неделя {w_i}</td>"
-            f"<td style='border:1px solid #000;padding:8px;text-align:right;'>{inc_v}</td>"
-            f"<td style='border:1px solid #000;padding:8px;text-align:right;'>{exp_v}</td>"
-            f"<td style='border:1px solid #000;padding:8px;text-align:right;font-weight:700;color:{rem_col};'>{rem_v}</td>"
-            f"</tr>"
-        )
-
-charts_print_html = (
-    f"<div style='font-family:Futura,Open Sans,sans-serif;font-size:22px;font-weight:700;margin-bottom:8px;'>"
-    f"Платёжный календарь и потоки — Смета № {doc_num}</div>"
-    f"<div style='font-size:15px;margin-bottom:16px;'>Проект: <b>{project_name or '—'}</b> | Дата: {doc_date} | Мин. остаток: <b>{fmt(min_balance)}</b></div>"
-    f"<table style='width:100%;border-collapse:collapse;font-size:15px;'>"
-    f"<thead><tr style='background:#f1f5f9;'>"
-    f"<th style='border:1px solid #000;padding:8px;'>Неделя</th>"
-    f"<th style='border:1px solid #000;padding:8px;'>Поступления</th>"
-    f"<th style='border:1px solid #000;padding:8px;'>Расходы</th>"
-    f"<th style='border:1px solid #000;padding:8px;'>Остаток</th>"
-    f"</tr></thead><tbody>{cf_print_rows}</tbody></table>"
-)
-st.markdown(f'<div id="printable-charts-print" style="display:none;">{charts_print_html}</div>', unsafe_allow_html=True)
-
-if st.session_state.get("do_print_now"):
-    st.session_state["do_print_now"] = False
-    target_id = "printable-charts-print" if st.session_state.get("print_target") == "charts" else "printable-smeta-print"
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            const doc = window.parent.document;
-            const el = doc.getElementById("{target_id}");
-            if (el) el.style.display = "block";
-            setTimeout(function() {{
-                window.parent.print();
-                setTimeout(function() {{
-                    if (el) el.style.display = "none";
-                }}, 500);
-            }}, 200);
-        }})();
-        </script>
-        """,
-        height=0,
-        width=0,
-    )
-
-show_done_popup()
+        st.markdown('</div>', unsafe_allow_html=True)
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
