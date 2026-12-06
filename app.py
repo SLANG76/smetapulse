@@ -433,12 +433,16 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
 
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
-if "ai_just_ran" not in st.session_state:
-    st.session_state["ai_just_ran"] = False
 
 def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
-    st.session_state["ai_just_ran"] = mode_name is not None
+    toast_messages = {
+        "gap": "Проверка кассовых разрывов завершена — результат показан ниже",
+        "prices": "Проверка цен завершена — результат показан ниже",
+        "plan": "План действий готов — результат показан ниже",
+    }
+    if mode_name in toast_messages:
+        st.toast(toast_messages[mode_name], icon="✅")
 
 # =========================================================
 # 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
@@ -709,20 +713,15 @@ if st.session_state["ai_mode"] is not None:
     mode = st.session_state["ai_mode"]
     with ai_slot:
         with st.container(border=True):
-            mode_titles = {
-                "gap": ("Проверка кассовых разрывов и ликвидности", "Проверка кассовых разрывов завершена"),
-                "prices": ("Аудит сметных цен и перерасходов", "Проверка цен завершена"),
-                "plan": ("Управленческий план мер по проекту", "Формирование плана действий завершено"),
-            }
-            block_title, done_label = mode_titles[mode]
-
             h_left, h_right = st.columns([5, 1])
-            h_left.markdown(f"#### {block_title}")
-            h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
+            if mode == "gap":
+                h_left.markdown("#### Проверка кассовых разрывов и ликвидности")
+            elif mode == "prices":
+                h_left.markdown("#### Аудит сметных цен и перерасходов")
+            else:
+                h_left.markdown("#### Управленческий план мер по проекту")
 
-            if st.session_state.get("ai_just_ran"):
-                st.success(f"Проверка завершена: {done_label}. Результаты сформированы ниже.")
-                st.session_state["ai_just_ran"] = False
+            h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
 
             with st.spinner("Выполняется проверка расчётов и анализ ИИ..."):
                 has_items = active_smeta["Наименование"].astype(str).str.strip().ne("").any()
