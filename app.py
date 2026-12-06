@@ -2,6 +2,7 @@ import io
 import os
 import time
 import sqlite3
+import urllib.parse
 from datetime import date
 import pandas as pd
 import numpy as np
@@ -98,39 +99,6 @@ footer {
     pointer-events: none;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
-}
-@media print {
-    @page {
-        size: A4 portrait;
-        margin: 10mm;
-    }
-    html, body, [data-testid="stAppViewContainer"], .stApp, [data-testid="stMain"], .block-container {
-        background: #FFFFFF !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-    body * {
-        visibility: hidden !important;
-    }
-    #printable-smeta-doc, #printable-smeta-doc * {
-        visibility: visible !important;
-    }
-    #printable-smeta-doc {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 16px 24px !important;
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        background: #FFFFFF !important;
-    }
-    .bottom-done-popup {
-        display: none !important;
-    }
 }
 @media (max-width: 768px) {
     .block-container {
@@ -504,6 +472,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }</style>'
         '</head><body>'
         f'{inner_body}'
+        '<script>window.addEventListener("load", function(){ setTimeout(function(){ window.print(); }, 200); });</script>'
         '</body></html>'
     )
     return card_html, standalone_html, total_expenses, profit, margin
@@ -989,25 +958,25 @@ with tab_blank:
     )
     pr_col.button(
         "Печать",
-        key="btn_print_smeta_direct",
+        key="btn_print_smeta_html",
         on_click=prepare_html_print,
         use_container_width=True
     )
 
-    st.markdown(blank_html, unsafe_allow_html=True)
-
     if st.session_state["print_ready"]:
-        st.session_state["print_ready"] = False
+        encoded_html = urllib.parse.quote(full_standalone_html)
+        data_url = f"data:text/html;charset=utf-8,{encoded_html}"
         st.markdown(
-            """
-            <script>
-                setTimeout(function() {
-                    window.print();
-                }, 120);
-            </script>
-            """,
+            f'<div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
+            f'padding:12px 16px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">'
+            f'<span style="font-size:14px; color:#0F172A;"><b>Бланк по шаблону HTML готов:</b> нажмите кнопку справа, чтобы открыть чистый бланк и распечатать.</span>'
+            f'<a href="{data_url}" target="_blank" style="background:#0F172A; color:#FFFFFF; text-decoration:none; '
+            f'padding:8px 16px; border-radius:8px; font-weight:600; font-size:14px; white-space:nowrap;">Открыть и распечатать</a>'
+            f'</div>',
             unsafe_allow_html=True
         )
+
+    st.markdown(blank_html, unsafe_allow_html=True)
 
 # --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ С ВЫБОРОМ ПОДХОДЯЩЕГО ТИПА ГРАФИКА ---
 with tab_cf:
