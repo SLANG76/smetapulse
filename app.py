@@ -119,31 +119,13 @@ footer {
 }
 
 @media print {
-    html, body,
-    [data-testid="stAppViewContainer"],
-    [data-testid="stAppViewContainer"] > .main,
-    [data-testid="stMain"],
-    [data-testid="stMainBlockContainer"],
-    .stApp,
-    .block-container {
+    html, body {
         background: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
         width: 100% !important;
-        max-width: 100% !important;
-        min-height: 0 !important;
         height: auto !important;
         overflow: visible !important;
-        box-shadow: none !important;
-    }
-
-    [data-testid="stTabs"],
-    [data-testid="stHorizontalBlock"],
-    [data-testid="stVerticalBlockBorderWrapper"]:not(:has(#printable-smeta-doc)),
-    .stButton,
-    .stDownloadButton,
-    .bottom-done-popup {
-        display: none !important;
     }
 
     body * {
@@ -156,9 +138,11 @@ footer {
     }
 
     #printable-smeta-doc {
-        position: static !important;
-        display: block !important;
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
         width: 100% !important;
+        max-width: 100% !important;
         margin: 0 !important;
         padding: 0 !important;
         border: none !important;
@@ -168,9 +152,11 @@ footer {
         color: #000000 !important;
         font-size: 13px !important;
         line-height: 1.32 !important;
+        z-index: 999999 !important;
     }
 
     #printable-smeta-doc table {
+        width: 100% !important;
         page-break-inside: auto;
     }
 
