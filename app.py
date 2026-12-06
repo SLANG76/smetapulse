@@ -821,7 +821,7 @@ def generate_ai_reply(user_question):
                 f"СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ: {user_question}"
             )
             resp = client.models.generate_content(
-                model="gemini-2.5-flash",
+                model="gemini-3.5-flash-lite",
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     system_instruction=(
@@ -938,7 +938,7 @@ if st.session_state["ai_mode"] is not None:
                                 f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
                             )
                             resp = client.models.generate_content(
-                                model="gemini-2.5-flash",
+                                model="gemini-3.5-flash-lite",
                                 contents=prompt,
                                 config=types.GenerateContentConfig(temperature=0.2)
                             )
