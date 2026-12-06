@@ -1,13 +1,3 @@
-Причина верхнего отступа и куска фона внизу: при `visibility: hidden` + `position: absolute` внутри глубоких `div` Streamlit (`transform`/`overflow`) координаты `top: 0` считаются от родительского контейнера вкладки (ниже шапки и панели реквизитов), а скрытые блоки продолжают занимать место в потоке.
-
-Чтобы печать оставалась **на этой же странице** (`window.parent.print()`) и бланк начинался ровно с самого верха без отступов:
-
-1. В `@media print` используется `display: none !important` для всех соседних элементов на пути до `#printable-smeta-doc` (`:not(:has(#printable-smeta-doc))`), а для его родителей сбрасываются `padding`, `margin`, `border` и `transform` — тогда скрытые шапка, карточки и кнопки физически убираются из потока документа и не дают пустого места сверху.
-2. Поля страницы задаются через `@page { size: A4 portrait; margin: 10mm; }`, а у самого `#printable-smeta-doc` убраны `padding`, рамка и тень при печати.
-
-Вот полный обновлённый код с точечной правкой только блока `@media print` (логика печати на текущей странице полностью сохранена):
-
-```python
 import io
 import os
 import sqlite3
@@ -1197,5 +1187,3 @@ conn.execute(
     (project_name, float(current_cash), float(min_balance), gap_weeks_str)
 )
 conn.commit()
-
-```
