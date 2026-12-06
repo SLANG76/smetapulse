@@ -1,3 +1,4 @@
+import base64
 import io
 import os
 import sqlite3
@@ -22,7 +23,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# --- СТИЛИ: ТЁМНЫЕ БОКОВЫЕ ПОЛЯ И ЧИСТО БЕЛАЯ ЦЕНТРАЛЬНАЯ ЧАСТЬ + ПЕЧАТЬ ---
+# --- СТИЛИ: ТЁМНЫЕ БОКОВЫЕ ПОЛЯ И ЧИСТО БЕЛАЯ ЦЕНТРАЛЬНАЯ ЧАСТЬ ---
 st.markdown("""
 <style>
 [data-testid="stAppViewContainer"],
@@ -110,63 +111,6 @@ footer {
         bottom: 18px;
         padding: 16px 28px;
         font-size: 20px;
-    }
-}
-
-@page {
-    size: A4 portrait;
-    margin: 8mm 10mm 8mm 10mm;
-}
-
-@media print {
-    html, body {
-        background: #FFFFFF !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        width: 100% !important;
-        height: auto !important;
-        overflow: visible !important;
-    }
-
-    body * {
-        visibility: hidden !important;
-    }
-
-    #printable-smeta-doc,
-    #printable-smeta-doc * {
-        visibility: visible !important;
-    }
-
-    #printable-smeta-doc {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        background: #FFFFFF !important;
-        color: #000000 !important;
-        font-size: 13px !important;
-        line-height: 1.32 !important;
-        z-index: 999999 !important;
-    }
-
-    #printable-smeta-doc table {
-        width: 100% !important;
-        page-break-inside: auto;
-    }
-
-    #printable-smeta-doc tr {
-        break-inside: avoid;
-        page-break-inside: avoid;
-    }
-
-    #printable-smeta-doc thead {
-        display: table-header-group;
     }
 }
 </style>
@@ -544,10 +488,6 @@ with st.container(border=True):
 
 ex_s, ex_i, ex_meta = get_example_data()
 base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
-
-if st.session_state.get("do_print"):
-    st.session_state["do_print"] = False
-    components.html("<script>setTimeout(function(){ window.parent.print(); }, 150);</script>", height=0, width=0)
 
 if "income_source_sig" not in st.session_state:
     st.session_state["income_source_sig"] = None
@@ -984,13 +924,26 @@ with tab_blank:
     full_standalone_html = (
         '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
         '<title>Смета доходов и расходов</title>'
-        '<style>@page { size: A4 portrait; margin: 8mm 10mm; } body { margin: 0; padding: 0; background: #fff; }</style></head>'
+        '<style>'
+        '@page { size: A4 portrait; margin: 8mm 10mm; }'
+        'body { margin: 0; padding: 0; background: #fff; }'
+        '#printable-smeta-doc { box-shadow: none !important; border: none !important; padding: 0 !important; }'
+        '</style></head>'
         '<body>'
         f'{blank_html}'
-        '<script>window.onload = function(){ window.print(); };</script>'
+        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 200); };</script>'
         '</body></html>'
     )
-    _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8])
+    b64_html = base64.b64encode(full_standalone_html.encode("utf-8")).decode("ascii")
+    print_btn_html = f"""
+    <button onclick="var w=window.open('data:text/html;base64,{b64_html}','_blank'); if(w){{w.focus();}}"
+            style="width:100%; background:#2563EB; color:#fff; border:none; border-radius:8px;
+                   padding:0.45rem 0.9rem; font-weight:600; cursor:pointer; font-size:15px;">
+        Печать
+    </button>
+    """
+
+    _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8], vertical_alignment="center")
     dl_col.download_button(
         label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
@@ -998,9 +951,8 @@ with tab_blank:
         mime="text/html",
         use_container_width=True
     )
-    if pr_col.button("Печать", type="primary", use_container_width=True):
-        st.session_state["do_print"] = True
-        st.rerun()
+    with pr_col:
+        components.html(print_btn_html, height=44)
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
