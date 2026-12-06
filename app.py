@@ -441,7 +441,7 @@ def set_ai_mode(mode_name):
 # 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
 # =========================================================
 with st.container(border=True):
-    top_l, top_toggle, top_dl, top_print = st.columns([2.5, 1.2, 1.0, 0.8], vertical_alignment="center")
+    top_l, top_toggle = st.columns([3.8, 1.2], vertical_alignment="center")
     with top_l:
         st.markdown("## СметаПульс")
         st.caption("Смета доходов и расходов, контроль цен и прогноз кассовых разрывов")
@@ -449,21 +449,8 @@ with st.container(border=True):
     with top_toggle:
         use_example = st.toggle("Использовать пример", value=False)
 
-    ex_s, ex_i, ex_meta = get_example_data()
-    base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
-
-    with top_dl:
-        st.download_button(
-            label="Шаблон Excel",
-            data=create_excel_template(ex_s, ex_i),
-            file_name="Shablon_Smeta.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True
-        )
-
-    with top_print:
-        if st.button("Печать", type="primary", use_container_width=True):
-            st.session_state["do_print"] = True
+ex_s, ex_i, ex_meta = get_example_data()
+base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
 
 if st.session_state.get("do_print"):
     st.session_state["do_print"] = False
@@ -494,11 +481,19 @@ with col_doc_meta:
 
 with col_ai:
     with st.container(border=True):
-        st.markdown("#### Файл сметы и AI-проверка")
+        ai_head_l, ai_head_r = st.columns([2.2, 1.2], vertical_alignment="center")
+        ai_head_l.markdown("#### Файл сметы и AI-проверка")
+        ai_head_r.download_button(
+            label="Шаблон Excel",
+            data=create_excel_template(ex_s, ex_i),
+            file_name="Shablon_Smeta.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True
+        )
+
         st.info(
-            "**Подсказка по формату Excel:** в шаблоне разделены **доходы и расходы** "
-            "(отдельные колонки под суммы поступлений на листе **«Поступления»** и плановые/фактические расходы на листе **«Смета»**). "
-            "Заполняйте их раздельно по неделям — готовый **«Шаблон Excel»** можно скачать вверху."
+            "**Подсказка по формату Excel:** в файле предусмотрены **две отдельные колонки — под доходы и под расходы** "
+            "(на листе **«Поступления»** — суммы доходов, на листе **«Смета»** — расходы). Заполняйте их раздельно."
         )
         uploaded_file = st.file_uploader(
             "Загрузить смету (.xlsx)",
@@ -790,7 +785,7 @@ with tab_blank:
         '<script>window.onload = function(){ window.print(); };</script>'
         '</body></html>'
     )
-    _, dl_col = st.columns([4.5, 1.2])
+    _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8])
     dl_col.download_button(
         label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
@@ -798,6 +793,9 @@ with tab_blank:
         mime="text/html",
         use_container_width=True
     )
+    if pr_col.button("Печать", type="primary", use_container_width=True):
+        st.session_state["do_print"] = True
+        st.rerun()
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
