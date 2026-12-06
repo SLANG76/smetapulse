@@ -1,5 +1,6 @@
 import io
 import os
+import math
 import time
 import base64
 import sqlite3
@@ -1351,25 +1352,121 @@ with tab_cf:
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
-        # --- ГЕНЕРАЦИЯ ВЕКТОРНЫХ SVG-ДИАГРАММ ДЛЯ ПЕЧАТИ И HTML ---
-        def build_cf_flow_svg(cf_df):
-            w_cnt = len(cf_df)
-            if w_cnt == 0:
+        # --- ГЕНЕРАЦИЯ ВЕКТОРНЫХ SVG-ДИАГРАММ С УЧЁТОМ ВЫБРАННОГО ТИПА ГРАФИКА ---
+        def build_cf_flow_svg(cf_df, selected_type, start_cash):
+            if cf_df is None or cf_df.empty:
                 return ""
-            svg_w, svg_h = 860, 290
-            pad_l, pad_r, pad_t, pad_b = 70, 24, 34, 46
+
+            svg_w, svg_h = 860, 300
+            pad_l, pad_r, pad_t, pad_b = 76, 24, 38, 52
             plot_w = svg_w - pad_l - pad_r
             plot_h = svg_h - pad_t - pad_b
 
-            vals = list(cf_df["Сумма"].astype(float)) + list(cf_df["Расход_прогноз"].astype(float)) + list(cf_df["Остаток"].astype(float)) + [0.0]
+            parts = [
+                f'<svg viewBox="0 0 {svg_w} {svg_h}" width="100%" style="display:block; max-height:310px; font-family:\'Open Sans\', Arial, sans-serif; break-inside:avoid;">',
+                f'<rect x="0" y="0" width="{svg_w}" height="{svg_h}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" rx="6"/>',
+                f'<text x="16" y="21" font-size="13" font-weight="700" fill="#0f172a">{selected_type}</text>'
+            ]
+
+            if selected_type == "Водопад (Cash Flow Waterfall)":
+                wf_items = [("Старт", float(start_cash), "start")]
+                running = float(start_cash)
+                for _, r in cf_df.iterrows():
+                    w_num = int(r["Неделя"])
+                    inc_v = float(r["Сумма"])
+                    exp_v = float(r["Расход_прогноз"])
+                    if inc_v > 0:
+                        wf_items.append((f"Н{w_num} +", inc_v, "inc"))
+                        running += inc_v
+                    if exp_v > 0:
+                        wf_items.append((f"Н{w_num} -", -exp_v, "exp"))
+                        running -= exp_v
+                wf_items.append(("Итог", float(cf_df["Остаток"].iloc[-1]), "total"))
+
+                cum_vals = [0.0]
+                cur_acc = 0.0
+                for lbl, val, kind in wf_items:
+                    if kind in ("start", "total"):
+                        cum_vals.extend([0.0, val])
+                        cur_acc = val
+                    else:
+                        cum_vals.extend([cur_acc, cur_acc + val])
+                        cur_acc += val
+
+                y_min = min(cum_vals + [0.0])
+                y_max = max(cum_vals + [0.0])
+                if y_min == y_max:
+                    y_min -= 1.0
+                    y_max += 1.0
+                span = y_max - y_min
+                y_min -= span * 0.14
+                y_max += span * 0.16
+
+                def y_pos_wf(v):
+                    return pad_t + (y_max - v) / (y_max - y_min) * plot_h
+
+                zero_y = y_pos_wf(0.0)
+                for g_idx in range(5):
+                    gv = y_min + (y_max - y_min) * g_idx / 4.0
+                    gy = y_pos_wf(gv)
+                    g_lbl = f"{gv:,.0f}".replace(",", " ")
+                    parts.append(f'<line x1="{pad_l}" y1="{gy:.1f}" x2="{svg_w - pad_r}" y2="{gy:.1f}" stroke="#e2e8f0" stroke-width="1"/>')
+                    parts.append(f'<text x="{pad_l - 8}" y="{gy + 4:.1f}" text-anchor="end" font-size="10.5" fill="#475569">{g_lbl}</text>')
+
+                parts.append(f'<line x1="{pad_l}" y1="{zero_y:.1f}" x2="{svg_w - pad_r}" y2="{zero_y:.1f}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>')
+
+                n_items = len(wf_items)
+                step_x = plot_w / max(n_items, 1)
+                bar_w = min(44.0, step_x * 0.56)
+                acc = 0.0
+                for idx, (lbl, val, kind) in enumerate(wf_items):
+                    cx = pad_l + idx * step_x + step_x / 2.0
+                    if kind == "start":
+                        b_start, b_end = 0.0, val
+                        acc = val
+                        col = "#1e3a8a"
+                        t_str = f"{val:,.0f}".replace(",", " ")
+                    elif kind == "total":
+                        b_start, b_end = 0.0, val
+                        col = "#1e3a8a"
+                        t_str = f"{val:,.0f}".replace(",", " ")
+                    elif val >= 0:
+                        b_start, b_end = acc, acc + val
+                        acc = b_end
+                        col = "#10b981"
+                        t_str = f"+{val:,.0f}".replace(",", " ")
+                    else:
+                        b_start, b_end = acc, acc + val
+                        acc = b_end
+                        col = "#ef4444"
+                        t_str = f"{val:,.0f}".replace(",", " ")
+
+                    y1 = y_pos_wf(b_start)
+                    y2 = y_pos_wf(b_end)
+                    top_b = min(y1, y2)
+                    h_b = max(abs(y2 - y1), 2.0)
+                    parts.append(f'<rect x="{cx - bar_w / 2:.1f}" y="{top_b:.1f}" width="{bar_w:.1f}" height="{h_b:.1f}" fill="{col}" rx="2"/>')
+                    lbl_y = top_b - 6 if b_end >= b_start else top_b + h_b + 12
+                    parts.append(f'<text x="{cx:.1f}" y="{lbl_y:.1f}" text-anchor="middle" font-size="10.5" font-weight="700" fill="{col}">{t_str}</text>')
+                    parts.append(f'<text x="{cx:.1f}" y="{svg_h - 16}" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">{lbl}</text>')
+
+                parts.append('</svg>')
+                return "".join(parts)
+
+            w_cnt = len(cf_df)
+            if selected_type == "Комбинированный (Потоки + Остаток)":
+                vals = list(cf_df["Сумма"].astype(float)) + list(cf_df["Расход_прогноз"].astype(float)) + list(cf_df["Остаток"].astype(float)) + [0.0]
+            else:
+                vals = list(cf_df["Остаток"].astype(float)) + [0.0]
+
             y_min = min(vals)
             y_max = max(vals)
             if y_min == y_max:
                 y_min -= 1.0
                 y_max += 1.0
             span = y_max - y_min
-            y_min -= span * 0.12
-            y_max += span * 0.14
+            y_min -= span * 0.14
+            y_max += span * 0.16
 
             def y_pos(v):
                 return pad_t + (y_max - v) / (y_max - y_min) * plot_h
@@ -1377,67 +1474,133 @@ with tab_cf:
             step_x = plot_w / w_cnt
             zero_y = y_pos(0.0)
 
-            parts = [
-                f'<svg viewBox="0 0 {svg_w} {svg_h}" width="100%" style="display:block; max-height:300px; font-family:\'Open Sans\', Arial, sans-serif; break-inside:avoid;">',
-                f'<rect x="0" y="0" width="{svg_w}" height="{svg_h}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" rx="6"/>'
-            ]
-
             for g_idx in range(5):
                 gv = y_min + (y_max - y_min) * g_idx / 4.0
                 gy = y_pos(gv)
                 g_lbl = f"{gv:,.0f}".replace(",", " ")
                 parts.append(f'<line x1="{pad_l}" y1="{gy:.1f}" x2="{svg_w - pad_r}" y2="{gy:.1f}" stroke="#e2e8f0" stroke-width="1"/>')
-                parts.append(f'<text x="{pad_l - 8}" y="{gy + 4:.1f}" text-anchor="end" font-size="11" fill="#475569">{g_lbl}</text>')
+                parts.append(f'<text x="{pad_l - 8}" y="{gy + 4:.1f}" text-anchor="end" font-size="10.5" fill="#475569">{g_lbl}</text>')
 
             parts.append(f'<line x1="{pad_l}" y1="{zero_y:.1f}" x2="{svg_w - pad_r}" y2="{zero_y:.1f}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,3"/>')
 
             line_pts = []
             for idx, (_, row) in enumerate(cf_df.iterrows()):
                 cx = pad_l + idx * step_x + step_x / 2.0
-                bar_w = min(26.0, step_x * 0.28)
-                inc_v = float(row["Сумма"])
-                exp_v = float(row["Расход_прогноз"])
                 rem_v = float(row["Остаток"])
+                w_num = int(row["Неделя"])
+                rv_txt = f"{rem_v:,.0f}".replace(",", " ")
 
-                y_inc = y_pos(inc_v)
-                h_inc = abs(zero_y - y_inc)
-                top_inc = min(zero_y, y_inc)
-                parts.append(f'<rect x="{cx - bar_w - 2:.1f}" y="{top_inc:.1f}" width="{bar_w:.1f}" height="{max(h_inc, 1):.1f}" fill="#10b981" opacity="0.85"/>')
+                if selected_type == "Комбинированный (Потоки + Остаток)":
+                    bar_w = min(26.0, step_x * 0.28)
+                    inc_v = float(row["Сумма"])
+                    exp_v = float(row["Расход_прогноз"])
 
-                y_exp = y_pos(exp_v)
-                h_exp = abs(zero_y - y_exp)
-                top_exp = min(zero_y, y_exp)
-                parts.append(f'<rect x="{cx + 2:.1f}" y="{top_exp:.1f}" width="{bar_w:.1f}" height="{max(h_exp, 1):.1f}" fill="#f59e0b" opacity="0.85"/>')
+                    y_inc = y_pos(inc_v)
+                    parts.append(
+                        f'<rect x="{cx - bar_w - 2:.1f}" y="{min(zero_y, y_inc):.1f}" '
+                        f'width="{bar_w:.1f}" height="{max(abs(zero_y - y_inc), 1):.1f}" fill="#10b981" opacity="0.85"/>'
+                    )
+                    y_exp = y_pos(exp_v)
+                    parts.append(
+                        f'<rect x="{cx + 2:.1f}" y="{min(zero_y, y_exp):.1f}" '
+                        f'width="{bar_w:.1f}" height="{max(abs(zero_y - y_exp), 1):.1f}" fill="#f59e0b" opacity="0.85"/>'
+                    )
+                    line_pts.append((cx, y_pos(rem_v), rem_v, w_num, rv_txt))
 
-                rem_y = y_pos(rem_v)
-                line_pts.append((cx, rem_y, rem_v, int(row["Неделя"])))
+                elif selected_type == "Столбчатый (Остаток по неделям)":
+                    bar_w = min(48.0, step_x * 0.45)
+                    y_rem = y_pos(rem_v)
+                    bar_col = "#dc2626" if rem_v < 0 else "#0f766e"
+                    parts.append(
+                        f'<rect x="{cx - bar_w / 2:.1f}" y="{min(zero_y, y_rem):.1f}" '
+                        f'width="{bar_w:.1f}" height="{max(abs(zero_y - y_rem), 2):.1f}" fill="{bar_col}" rx="3"/>'
+                    )
+                    lbl_y = y_rem - 8 if rem_v >= 0 else y_rem + 15
+                    parts.append(f'<text x="{cx:.1f}" y="{lbl_y:.1f}" text-anchor="middle" font-size="11" font-weight="700" fill="{bar_col}">{rv_txt}</text>')
 
-            if len(line_pts) > 1:
+                elif selected_type == "Линейный с заливкой (Динамика баланса)":
+                    line_pts.append((cx, y_pos(rem_v), rem_v, w_num, rv_txt))
+
+                parts.append(f'<text x="{cx:.1f}" y="{svg_h - 16}" text-anchor="middle" font-size="12" font-weight="600" fill="#0f172a">Неделя {w_num}</text>')
+
+            if selected_type == "Линейный с заливкой (Динамика баланса)" and line_pts:
+                area_pts = [f"{pad_l + step_x / 2.0:.1f},{zero_y:.1f}"] + [f"{pt[0]:.1f},{pt[1]:.1f}" for pt in line_pts] + [f"{line_pts[-1][0]:.1f},{zero_y:.1f}"]
+                parts.append(f'<polygon points="{" ".join(area_pts)}" fill="rgba(14, 165, 233, 0.16)"/>')
                 poly_str = " ".join(f"{pt[0]:.1f},{pt[1]:.1f}" for pt in line_pts)
-                parts.append(f'<polyline points="{poly_str}" fill="none" stroke="#1e3a8a" stroke-width="2.5"/>')
+                parts.append(f'<polyline points="{poly_str}" fill="none" stroke="#0284c7" stroke-width="3"/>')
+                for cx, ry, rv, _, rv_txt in line_pts:
+                    dot_col = "#dc2626" if rv < 0 else "#0284c7"
+                    parts.append(f'<circle cx="{cx:.1f}" cy="{ry:.1f}" r="5" fill="{dot_col}" stroke="#ffffff" stroke-width="1.5"/>')
+                    parts.append(f'<text x="{cx:.1f}" y="{ry - 9:.1f}" text-anchor="middle" font-size="11" font-weight="700" fill="{dot_col}">{rv_txt}</text>')
 
-            for cx, ry, rv, w_num in line_pts:
-                dot_col = "#dc2626" if rv < 0 else "#1d4ed8"
-                rv_txt = f"{rv:,.0f}".replace(",", " ")
-                parts.append(f'<circle cx="{cx:.1f}" cy="{ry:.1f}" r="5" fill="{dot_col}" stroke="#ffffff" stroke-width="1.5"/>')
-                parts.append(f'<text x="{cx:.1f}" y="{ry - 9:.1f}" text-anchor="middle" font-size="11" font-weight="700" fill="{dot_col}">{rv_txt}</text>')
-                parts.append(f'<text x="{cx:.1f}" y="{svg_h - 14}" text-anchor="middle" font-size="12" font-weight="600" fill="#0f172a">Неделя {w_num}</text>')
+            elif selected_type == "Комбинированный (Потоки + Остаток)" and line_pts:
+                if len(line_pts) > 1:
+                    poly_str = " ".join(f"{pt[0]:.1f},{pt[1]:.1f}" for pt in line_pts)
+                    parts.append(f'<polyline points="{poly_str}" fill="none" stroke="#1e3a8a" stroke-width="2.5"/>')
+                for cx, ry, rv, _, rv_txt in line_pts:
+                    dot_col = "#dc2626" if rv < 0 else "#1d4ed8"
+                    parts.append(f'<circle cx="{cx:.1f}" cy="{ry:.1f}" r="5" fill="{dot_col}" stroke="#ffffff" stroke-width="1.5"/>')
+                    parts.append(f'<text x="{cx:.1f}" y="{ry - 9:.1f}" text-anchor="middle" font-size="11" font-weight="700" fill="{dot_col}">{rv_txt}</text>')
 
-            leg_y = 18
-            parts.append(f'<rect x="{pad_l}" y="{leg_y - 9}" width="12" height="12" fill="#10b981"/><text x="{pad_l + 17}" y="{leg_y + 1}" font-size="12" fill="#0f172a">Поступления</text>')
-            parts.append(f'<rect x="{pad_l + 115}" y="{leg_y - 9}" width="12" height="12" fill="#f59e0b"/><text x="{pad_l + 132}" y="{leg_y + 1}" font-size="12" fill="#0f172a">Расходы</text>')
-            parts.append(f'<circle cx="{pad_l + 205}" cy="{leg_y - 3}" r="5" fill="#1d4ed8"/><text x="{pad_l + 216}" y="{leg_y + 1}" font-size="12" fill="#0f172a">Остаток на счёте</text>')
             parts.append('</svg>')
             return "".join(parts)
 
-        def build_cat_svg(smeta_df):
+        def build_cat_svg(smeta_df, selected_cat_type):
             cat_df = smeta_df[smeta_df["План"] > 0].groupby("Раздел")["План"].sum().reset_index().sort_values("План", ascending=False)
             if cat_df.empty:
                 return ""
             total_c = float(cat_df["План"].sum())
-            max_c = float(cat_df["План"].max())
             colors = ["#0f766e", "#2563eb", "#d97706", "#7c3aed", "#db2777", "#059669", "#4f46e5", "#0284c7"]
 
+            if selected_cat_type == "Кольцевая диаграмма":
+                svg_w, svg_h = 860, 290
+                cx, cy, r_out, r_in = 165, 155, 102, 52
+                parts = [
+                    f'<svg viewBox="0 0 {svg_w} {svg_h}" width="100%" style="display:block; max-height:300px; font-family:\'Open Sans\', Arial, sans-serif; break-inside:avoid;">',
+                    f'<rect x="0" y="0" width="{svg_w}" height="{svg_h}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" rx="6"/>',
+                    f'<text x="16" y="22" font-size="13" font-weight="700" fill="#0f172a">Структура плановых расходов — Кольцевая диаграмма</text>'
+                ]
+                start_ang = -90.0
+                leg_x = 320
+                leg_y_start = 52
+                for idx, (_, r) in enumerate(cat_df.iterrows()):
+                    val_c = float(r["План"])
+                    pct_c = (val_c / total_c * 100.0) if total_c > 0 else 0.0
+                    sweep = (val_c / total_c * 360.0) if total_c > 0 else 0.0
+                    end_ang = start_ang + sweep
+                    col_c = colors[idx % len(colors)]
+
+                    if sweep >= 359.99:
+                        parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r_out}" fill="{col_c}" stroke="#ffffff" stroke-width="2"/>')
+                    elif sweep > 0:
+                        a1 = math.radians(start_ang)
+                        a2 = math.radians(end_ang)
+                        large_arc = 1 if sweep > 180.0 else 0
+                        x1_o, y1_o = cx + r_out * math.cos(a1), cy + r_out * math.sin(a1)
+                        x2_o, y2_o = cx + r_out * math.cos(a2), cy + r_out * math.sin(a2)
+                        x2_i, y2_i = cx + r_in * math.cos(a2), cy + r_in * math.sin(a2)
+                        x1_i, y1_i = cx + r_in * math.cos(a1), cy + r_in * math.sin(a1)
+                        d_path = (
+                            f"M {x1_o:.2f} {y1_o:.2f} "
+                            f"A {r_out} {r_out} 0 {large_arc} 1 {x2_o:.2f} {y2_o:.2f} "
+                            f"L {x2_i:.2f} {y2_i:.2f} "
+                            f"A {r_in} {r_in} 0 {large_arc} 0 {x1_i:.2f} {y1_i:.2f} Z"
+                        )
+                        parts.append(f'<path d="{d_path}" fill="{col_c}" stroke="#ffffff" stroke-width="2"/>')
+
+                    ly = leg_y_start + idx * 28
+                    val_str = f"{val_c:,.0f} ₸".replace(",", " ")
+                    parts.append(f'<rect x="{leg_x}" y="{ly - 10}" width="14" height="14" rx="2" fill="{col_c}"/>')
+                    parts.append(f'<text x="{leg_x + 22}" y="{ly + 2}" font-size="12.5" font-weight="700" fill="#0f172a">{r["Раздел"]}: {val_str} ({pct_c:.1f}%)</text>')
+                    start_ang = end_ang
+
+                parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r_in - 1}" fill="#ffffff"/>')
+                parts.append(f'<text x="{cx}" y="{cy - 2}" text-anchor="middle" font-size="11" fill="#475569">Всего</text>')
+                parts.append(f'<text x="{cx}" y="{cy + 14}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">{total_c:,.0f} ₸</text>'.replace(",", " "))
+                parts.append('</svg>')
+                return "".join(parts)
+
+            max_c = float(cat_df["План"].max())
             row_h = 34
             svg_w = 860
             svg_h = max(140, len(cat_df) * row_h + 44)
@@ -1447,7 +1610,7 @@ with tab_cf:
             parts = [
                 f'<svg viewBox="0 0 {svg_w} {svg_h}" width="100%" style="display:block; max-height:320px; font-family:\'Open Sans\', Arial, sans-serif; break-inside:avoid;">',
                 f'<rect x="0" y="0" width="{svg_w}" height="{svg_h}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" rx="6"/>',
-                f'<text x="16" y="24" font-size="13" font-weight="700" fill="#0f172a">Структура плановых расходов по разделам</text>'
+                f'<text x="16" y="24" font-size="13" font-weight="700" fill="#0f172a">Структура плановых расходов — Горизонтальные столбцы</text>'
             ]
 
             for idx, (_, r) in enumerate(cat_df.iterrows()):
@@ -1464,8 +1627,8 @@ with tab_cf:
             parts.append('</svg>')
             return "".join(parts)
 
-        cf_flow_svg_html = build_cf_flow_svg(cf)
-        cf_cat_svg_html = build_cat_svg(active_smeta)
+        cf_flow_svg_html = build_cf_flow_svg(cf, chart_type, current_cash)
+        cf_cat_svg_html = build_cat_svg(active_smeta, cat_chart_type)
 
         cf_charts_section_html = ""
         if cf_flow_svg_html or cf_cat_svg_html:
