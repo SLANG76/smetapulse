@@ -436,13 +436,6 @@ if "ai_mode" not in st.session_state:
 
 def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
-    toast_messages = {
-        "gap": "Проверка кассовых разрывов завершена — результат показан ниже",
-        "prices": "Проверка цен завершена — результат показан ниже",
-        "plan": "План действий готов — результат показан ниже",
-    }
-    if mode_name in toast_messages:
-        st.toast(toast_messages[mode_name], icon="✅")
 
 # =========================================================
 # 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
@@ -771,6 +764,14 @@ if st.session_state["ai_mode"] is not None:
                             st.caption(f"Комментарий AI-аналитика: {resp.text}")
                         except Exception:
                             pass
+
+            st.markdown(
+                '<div style="margin-top:14px; padding:12px 18px; background:#ECFDF5; border:1px solid #10B981; '
+                'border-radius:10px; color:#065F46; font-size:18px; font-weight:700; text-align:center;">'
+                '✅ Выполнено'
+                '</div>',
+                unsafe_allow_html=True
+            )
 
 # --- ВКЛАДКА 1: БЛАНК СМЕТЫ ---
 with tab_blank:
