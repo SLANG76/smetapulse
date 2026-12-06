@@ -100,6 +100,18 @@ footer {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
 }
+.sm-print-hidden {
+    display: none !important;
+}
+.sm-print-reset {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+    max-width: 100% !important;
+    width: 100% !important;
+}
 @media (max-width: 768px) {
     .block-container {
         padding-left: 0.85rem;
@@ -132,17 +144,10 @@ footer {
         box-shadow: none !important;
         overflow: visible !important;
     }
-    body.sm-printing-only-doc [data-testid="stVerticalBlock"] > div:not(:has(#printable-smeta-doc)),
-    body.sm-printing-only-doc [data-testid="stHorizontalBlock"]:not(:has(#printable-smeta-doc)),
-    body.sm-printing-only-doc [data-testid="stTabs"] > div[role="tablist"],
-    body.sm-printing-only-doc [data-testid="stTabs"] [data-testid="stVerticalBlock"] > div:not(:has(#printable-smeta-doc)),
-    body.sm-printing-only-doc .stButton,
-    body.sm-printing-only-doc .stDownloadButton,
-    body.sm-printing-only-doc .bottom-done-popup {
+    .bottom-done-popup {
         display: none !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc {
-        display: block !important;
+    #printable-smeta-doc {
         border: none !important;
         border-radius: 0 !important;
         box-shadow: none !important;
@@ -152,26 +157,26 @@ footer {
         font-size: 13px !important;
         line-height: 1.35 !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc > div:first-child {
+    #printable-smeta-doc > div:first-child {
         font-size: 18px !important;
         margin-bottom: 4px !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc > div:nth-child(2) {
+    #printable-smeta-doc > div:nth-child(2) {
         font-size: 13px !important;
         margin-bottom: 12px !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc > div:nth-child(4) {
+    #printable-smeta-doc > div:nth-child(4) {
         margin-bottom: 12px !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc table {
+    #printable-smeta-doc table {
         margin-bottom: 12px !important;
         font-size: 12.5px !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc th,
-    body.sm-printing-only-doc #printable-smeta-doc td {
+    #printable-smeta-doc th,
+    #printable-smeta-doc td {
         padding: 5px 8px !important;
     }
-    body.sm-printing-only-doc #printable-smeta-doc > div[style*="border:1px solid #000"] {
+    #printable-smeta-doc > div[style*="border:1px solid #000"] {
         padding: 12px 16px !important;
         margin-bottom: 16px !important;
         font-size: 13px !important;
@@ -1028,14 +1033,36 @@ with tab_blank:
             <script key="print-exec-{p_seq}">
             (function() {{
                 try {{
-                    const pDoc = window.parent.document;
                     const pWin = window.parent;
-                    pDoc.body.classList.add("sm-printing-only-doc");
+                    const pDoc = pWin.document;
+                    const docEl = pDoc.getElementById("printable-smeta-doc");
+                    if (!docEl) {{
+                        pWin.print();
+                        return;
+                    }}
+                    const modified = [];
+                    let curr = docEl;
+                    while (curr && curr !== pDoc.body) {{
+                        const parent = curr.parentElement;
+                        if (parent) {{
+                            for (const child of Array.from(parent.children)) {{
+                                if (child !== curr && child.tagName !== "SCRIPT" && child.tagName !== "STYLE") {{
+                                    child.classList.add("sm-print-hidden");
+                                    modified.push([child, "sm-print-hidden"]);
+                                }}
+                            }}
+                        }}
+                        curr.classList.add("sm-print-reset");
+                        modified.push([curr, "sm-print-reset"]);
+                        curr = parent;
+                    }}
                     const cleanup = function() {{
-                        pDoc.body.classList.remove("sm-printing-only-doc");
+                        for (let i = modified.length - 1; i >= 0; i--) {{
+                            modified[i][0].classList.remove(modified[i][1]);
+                        }}
                     }};
                     pWin.addEventListener("afterprint", cleanup, {{ once: true }});
-                    setTimeout(cleanup, 3000);
+                    setTimeout(cleanup, 4000);
                     pWin.focus();
                     pWin.print();
                 }} catch (e) {{
