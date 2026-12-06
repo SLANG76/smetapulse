@@ -96,6 +96,7 @@ footer {
     font-size: 24px;
     font-weight: 800;
     white-space: nowrap;
+    pointer-events: none;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 3.2s ease forwards;
 }
@@ -515,12 +516,26 @@ if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
 if "popup_counter" not in st.session_state:
     st.session_state["popup_counter"] = 0
+if "show_done_popup" not in st.session_state:
+    st.session_state["show_done_popup"] = False
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
 
+def trigger_done_popup():
+    st.session_state["popup_counter"] += 1
+    st.session_state["show_done_popup"] = True
+
 def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
-    st.session_state["popup_counter"] += 1
+    trigger_done_popup()
+
+def clear_chat_action():
+    st.session_state["chat_messages"] = []
+    trigger_done_popup()
+
+def trigger_print_action():
+    st.session_state["do_print"] = True
+    trigger_done_popup()
 
 # =========================================================
 # 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
@@ -532,7 +547,7 @@ with st.container(border=True):
         st.caption("Смета доходов и расходов, контроль цен и прогноз кассовых разрывов")
 
     with top_toggle:
-        use_example = st.toggle("Использовать пример", value=False)
+        use_example = st.toggle("Использовать пример", value=False, on_change=trigger_done_popup)
 
 ex_s, ex_i, ex_meta = get_example_data()
 base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
@@ -573,6 +588,7 @@ with col_ai:
             data=create_excel_template(ex_s, ex_i),
             file_name="Shablon_Smeta.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            on_click=trigger_done_popup,
             use_container_width=True
         )
 
@@ -583,7 +599,8 @@ with col_ai:
         uploaded_file = st.file_uploader(
             "Загрузить смету (.xlsx)",
             type=["xlsx"],
-            label_visibility="collapsed"
+            label_visibility="collapsed",
+            on_change=trigger_done_popup
         )
         current_cash = st.number_input("Начальный баланс счёта (₸)", value=float(base_meta["cash"]), step=100000.0)
 
@@ -927,9 +944,7 @@ if st.session_state["ai_mode"] is not None:
                         st.markdown("---")
                         ch_top_l, ch_top_r = st.columns([4, 1], vertical_alignment="center")
                         ch_top_l.markdown("##### Чат с ИИ по плану действий")
-                        if ch_top_r.button("Очистить чат", key="clear_plan_chat", use_container_width=True):
-                            st.session_state["chat_messages"] = []
-                            st.rerun()
+                        ch_top_r.button("Очистить чат", key="clear_plan_chat", on_click=clear_chat_action, use_container_width=True)
 
                         chat_scroll_box = st.container(height=280, border=True)
                         with chat_scroll_box:
@@ -953,13 +968,8 @@ if st.session_state["ai_mode"] is not None:
                             st.session_state["chat_messages"].append({"role": "user", "content": q_clean})
                             reply_txt = generate_ai_reply(q_clean)
                             st.session_state["chat_messages"].append({"role": "assistant", "content": reply_txt})
-                            st.session_state["popup_counter"] += 1
+                            trigger_done_popup()
                             st.rerun()
-
-    st.markdown(
-        f'<div class="bottom-done-popup" data-run="{st.session_state["popup_counter"]}">✅ Выполнено</div>',
-        unsafe_allow_html=True
-    )
 
 # --- ВКЛАДКА 1: БЛАНК СМЕТЫ ---
 with tab_blank:
@@ -988,11 +998,10 @@ with tab_blank:
         data=full_standalone_html.encode("utf-8"),
         file_name=f"Smeta_{doc_num}.html",
         mime="text/html",
+        on_click=trigger_done_popup,
         use_container_width=True
     )
-    if pr_col.button("Печать", type="primary", use_container_width=True):
-        st.session_state["do_print"] = True
-        st.rerun()
+    pr_col.button("Печать", type="primary", on_click=trigger_print_action, use_container_width=True)
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
@@ -1016,7 +1025,8 @@ with tab_cf:
                         "Линейный с заливкой (Динамика баланса)",
                         "Водопад (Cash Flow Waterfall)"
                     ],
-                    horizontal=True
+                    horizontal=True,
+                    on_change=trigger_done_popup
                 )
 
                 weeks_labels = [f"Неделя {int(w)}" for w in cf["Неделя"]]
@@ -1137,7 +1147,8 @@ with tab_cf:
                 cat_chart_type = st.radio(
                     "Вид структуры затрат",
                     ["Кольцевая диаграмма", "Горизонтальные столбцы"],
-                    horizontal=True
+                    horizontal=True,
+                    on_change=trigger_done_popup
                 )
                 valid_cat = active_smeta[active_smeta["План"] > 0].groupby("Раздел")["План"].sum().reset_index().sort_values("План", ascending=False)
                 if not valid_cat.empty:
@@ -1181,6 +1192,17 @@ with tab_cf:
             cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
+
+# --- ВСПЛЫВАЮЩИЙ ПОПАП ДЛЯ КАЖДОГО ИСПОЛЬЗОВАНИЯ КНОПОК ---
+if st.session_state.get("show_done_popup"):
+    st.session_state["show_done_popup"] = False
+    run_id = st.session_state["popup_counter"]
+    popup_slot = st.empty()
+    with popup_slot.container():
+        st.markdown(
+            f'<div id="done-popup-{run_id}" class="bottom-done-popup">✅ Выполнено</div>',
+            unsafe_allow_html=True
+        )
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
