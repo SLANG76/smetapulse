@@ -2,6 +2,7 @@ import io
 import os
 import time
 import json
+import base64
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -101,26 +102,18 @@ footer {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
 }
-.sm-direct-print-btn {
-    width: 100%;
-    height: 2.5rem;
-    background-color: #FFFFFF;
-    color: #31333F;
-    border: 1px solid rgba(49, 51, 63, 0.2);
-    border-radius: 0.5rem;
-    font-family: "Source Sans Pro", sans-serif;
-    font-size: 1rem;
-    font-weight: 400;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+.sm-open-html-link {
+    display: inline-block;
+    background: #0F172A;
+    color: #FFFFFF !important;
+    text-decoration: none !important;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
 }
-.sm-direct-print-btn:hover {
-    border-color: #FF4B4B;
-    color: #FF4B4B;
-}
-.sm-direct-print-btn:active {
-    background-color: #FF4B4B;
-    color: #FFFFFF;
+.sm-open-html-link:hover {
+    background: #1E293B;
 }
 @media (max-width: 768px) {
     .block-container {
@@ -494,7 +487,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }</style>'
         '</head><body>'
         f'{inner_body}'
-        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 120); };</script>'
+        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 150); };</script>'
         '</body></html>'
     )
     return card_html, standalone_html, total_expenses, profit, margin
@@ -507,6 +500,8 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
+if "print_ready" not in st.session_state:
+    st.session_state["print_ready"] = False
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -518,6 +513,10 @@ def set_ai_mode(mode_name):
 
 def clear_chat_action():
     st.session_state["chat_messages"] = []
+    trigger_done_popup()
+
+def prepare_html_print():
+    st.session_state["print_ready"] = True
     trigger_done_popup()
 
 # =========================================================
@@ -972,42 +971,48 @@ with tab_blank:
         on_click=trigger_done_popup,
         use_container_width=True
     )
-    with pr_col:
-        st.markdown('<div id="sm-print-trigger-host"></div>', unsafe_allow_html=True)
-
-    payload_json = json.dumps(full_standalone_html)
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            const htmlDoc = {payload_json};
-            const pDoc = window.parent.document;
-            const host = pDoc.getElementById("sm-print-trigger-host");
-            if (!host) return;
-            host.innerHTML = '<button type="button" id="sm-direct-print-btn" class="sm-direct-print-btn">Печать</button>';
-            const btn = pDoc.getElementById("sm-direct-print-btn");
-            btn.onclick = function() {{
-                const win = window.open("", "_blank", "width=980,height=820");
-                if (win) {{
-                    win.document.open();
-                    win.document.write(htmlDoc);
-                    win.document.close();
-                }} else {{
-                    const blob = new Blob([htmlDoc], {{ type: "text/html;charset=utf-8" }});
-                    const url = URL.createObjectURL(blob);
-                    const a = pDoc.createElement("a");
-                    a.href = url;
-                    a.target = "_blank";
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 4000);
-                }}
-            }};
-        }})();
-        </script>
-        """,
-        height=0,
-        width=0
+    pr_col.button(
+        "Печать",
+        key="btn_print_smeta_html",
+        on_click=prepare_html_print,
+        use_container_width=True
     )
+
+    if st.session_state["print_ready"]:
+        b64_html = base64.b64encode(full_standalone_html.encode("utf-8")).decode("ascii")
+        data_uri = f"data:text/html;base64,{b64_html}"
+        st.markdown(
+            f'<div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
+            f'padding:12px 16px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">'
+            f'<span style="font-size:14px; color:#0F172A;"><b>Шаблон HTML готов к печати:</b> откройте чистый бланк в отдельной вкладке (печать запустится автоматически).</span>'
+            f'<a class="sm-open-html-link" href="{data_uri}" target="_blank">Открыть бланк HTML для печати</a>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+        components.html(
+            f"""
+            <script>
+            (function() {{
+                const htmlStr = {json.dumps(full_standalone_html)};
+                const frame = document.createElement("iframe");
+                frame.style.position = "fixed";
+                frame.style.right = "0";
+                frame.style.bottom = "0";
+                frame.style.width = "1px";
+                frame.style.height = "1px";
+                frame.style.opacity = "0";
+                frame.style.border = "0";
+                document.body.appendChild(frame);
+                const doc = frame.contentDocument || frame.contentWindow.document;
+                doc.open();
+                doc.write(htmlStr);
+                doc.close();
+            }})();
+            </script>
+            """,
+            height=0,
+            width=0
+        )
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
