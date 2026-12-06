@@ -1,5 +1,6 @@
 import io
 import os
+import time
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -131,11 +132,9 @@ footer {
         margin: 0 !important;
         max-width: 100% !important;
     }
-    /* Полностью убираем из потока всё, что не содержит бланк сметы */
     .block-container *:not(:has(#printable-smeta-doc)):not(#printable-smeta-doc):not(#printable-smeta-doc *) {
         display: none !important;
     }
-    /* Сбрасываем отступы, рамки и трансформы у всех родительских контейнеров бланка */
     div:has(#printable-smeta-doc),
     section:has(#printable-smeta-doc) {
         margin: 0 !important;
@@ -513,13 +512,16 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
 
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
-if "show_done_popup" not in st.session_state:
-    st.session_state["show_done_popup"] = False
+if "popup_seq" not in st.session_state:
+    st.session_state["popup_seq"] = 0
+if "popup_until" not in st.session_state:
+    st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
 
 def trigger_done_popup():
-    st.session_state["show_done_popup"] = True
+    st.session_state["popup_seq"] += 1
+    st.session_state["popup_until"] = time.time() + 2.4
 
 def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
@@ -1190,25 +1192,11 @@ with tab_cf:
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
 # --- ОДНОРАЗОВЫЙ ПОПАП «ВЫПОЛНЕНО» ---
-popup_placeholder = st.empty()
-if st.session_state.get("show_done_popup"):
-    st.session_state["show_done_popup"] = False
-    popup_placeholder.markdown(
-        '<div id="single-done-popup" class="bottom-done-popup">✅ Выполнено</div>',
+if time.time() <= st.session_state.get("popup_until", 0.0):
+    seq = st.session_state["popup_seq"]
+    st.markdown(
+        f'<div key="done-{seq}" data-seq="{seq}" class="bottom-done-popup">✅ Выполнено</div>',
         unsafe_allow_html=True
-    )
-    components.html(
-        """
-        <script>
-        setTimeout(function() {
-            const doc = window.parent.document;
-            const el = doc.getElementById("single-done-popup");
-            if (el) el.remove();
-        }, 2350);
-        </script>
-        """,
-        height=0,
-        width=0
     )
 
 conn.execute(
