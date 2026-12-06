@@ -100,18 +100,6 @@ footer {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
 }
-.sm-print-hidden {
-    display: none !important;
-}
-.sm-print-reset {
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: #FFFFFF !important;
-    max-width: 100% !important;
-    width: 100% !important;
-}
 @media (max-width: 768px) {
     .block-container {
         padding-left: 0.85rem;
@@ -123,63 +111,6 @@ footer {
         bottom: 18px;
         padding: 16px 28px;
         font-size: 20px;
-    }
-}
-@page {
-    size: A4 portrait;
-    margin: 8mm;
-}
-@media print {
-    html, body,
-    [data-testid="stAppViewContainer"],
-    [data-testid="stMain"],
-    [data-testid="stMainBlockContainer"],
-    .stApp,
-    .block-container {
-        background: #FFFFFF !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        max-width: 100% !important;
-        width: 100% !important;
-        box-shadow: none !important;
-        overflow: visible !important;
-    }
-    .bottom-done-popup {
-        display: none !important;
-    }
-    #printable-smeta-doc {
-        border: none !important;
-        border-radius: 0 !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
-        font-size: 13px !important;
-        line-height: 1.35 !important;
-    }
-    #printable-smeta-doc > div:first-child {
-        font-size: 18px !important;
-        margin-bottom: 4px !important;
-    }
-    #printable-smeta-doc > div:nth-child(2) {
-        font-size: 13px !important;
-        margin-bottom: 12px !important;
-    }
-    #printable-smeta-doc > div:nth-child(4) {
-        margin-bottom: 12px !important;
-    }
-    #printable-smeta-doc table {
-        margin-bottom: 12px !important;
-        font-size: 12.5px !important;
-    }
-    #printable-smeta-doc th,
-    #printable-smeta-doc td {
-        padding: 5px 8px !important;
-    }
-    #printable-smeta-doc > div[style*="border:1px solid #000"] {
-        padding: 12px 16px !important;
-        margin-bottom: 16px !important;
-        font-size: 13px !important;
     }
 }
 </style>
@@ -1002,12 +933,19 @@ with tab_blank:
         total_income=effective_income
     )
 
+    clean_doc_html = (
+        f'<div style="background:#ffffff; padding:28px 36px; color:#000000; '
+        f'font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5;">'
+        f'{blank_html.split(">", 1)[1][:-6]}'
+    )
+
     full_standalone_html = (
         '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
-        '<title>Смета доходов и расходов</title></head>'
-        '<body style="margin:24px; background:#fff;">'
-        f'{blank_html}'
-        '<script>window.onload = function(){ window.print(); };</script>'
+        '<title>Смета доходов и расходов</title>'
+        '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 0; background: #fff; }</style>'
+        '</head><body>'
+        f'{clean_doc_html}'
+        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 150); };</script>'
         '</body></html>'
     )
     _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8])
@@ -1027,46 +965,35 @@ with tab_blank:
     )
 
     if st.session_state["print_seq"] > 0:
-        p_seq = st.session_state["print_seq"]
+        import json
+        doc_payload = json.dumps(full_standalone_html)
         components.html(
             f"""
-            <script key="print-exec-{p_seq}">
+            <script>
             (function() {{
-                try {{
-                    const pWin = window.parent;
-                    const pDoc = pWin.document;
-                    const docEl = pDoc.getElementById("printable-smeta-doc");
-                    if (!docEl) {{
-                        pWin.print();
-                        return;
-                    }}
-                    const modified = [];
-                    let curr = docEl;
-                    while (curr && curr !== pDoc.body) {{
-                        const parent = curr.parentElement;
-                        if (parent) {{
-                            for (const child of Array.from(parent.children)) {{
-                                if (child !== curr && child.tagName !== "SCRIPT" && child.tagName !== "STYLE") {{
-                                    child.classList.add("sm-print-hidden");
-                                    modified.push([child, "sm-print-hidden"]);
-                                }}
-                            }}
-                        }}
-                        curr.classList.add("sm-print-reset");
-                        modified.push([curr, "sm-print-reset"]);
-                        curr = parent;
-                    }}
-                    const cleanup = function() {{
-                        for (let i = modified.length - 1; i >= 0; i--) {{
-                            modified[i][0].classList.remove(modified[i][1]);
-                        }}
+                const htmlContent = {doc_payload};
+                const printWin = window.open("", "_blank", "width=960,height=800");
+                if (printWin) {{
+                    printWin.document.open();
+                    printWin.document.write(htmlContent);
+                    printWin.document.close();
+                }} else {{
+                    const iframe = document.createElement("iframe");
+                    iframe.style.position = "fixed";
+                    iframe.style.right = "0";
+                    iframe.style.bottom = "0";
+                    iframe.style.width = "0";
+                    iframe.style.height = "0";
+                    iframe.style.border = "0";
+                    document.body.appendChild(iframe);
+                    iframe.contentDocument.open();
+                    iframe.contentDocument.write(htmlContent);
+                    iframe.contentDocument.close();
+                    iframe.onload = function() {{
+                        iframe.contentWindow.focus();
+                        iframe.contentWindow.print();
+                        setTimeout(function() {{ iframe.remove(); }}, 2000);
                     }};
-                    pWin.addEventListener("afterprint", cleanup, {{ once: true }});
-                    setTimeout(cleanup, 4000);
-                    pWin.focus();
-                    pWin.print();
-                }} catch (e) {{
-                    window.print();
                 }}
             }})();
             </script>
