@@ -118,31 +118,39 @@ footer {
     margin: 12mm;
 }
 @media print {
-    header, footer, nav, button,
-    [data-testid="stSidebar"],
-    [data-testid="stHeader"],
-    [data-testid="stToolbar"],
-    .bottom-done-popup {
-        display: none !important;
-    }
-    html, body,
-    [data-testid="stAppViewContainer"],
-    [data-testid="stMain"],
-    .stApp,
-    .block-container {
+    body.sm-printing-only-doc,
+    body.sm-printing-only-doc [data-testid="stAppViewContainer"],
+    body.sm-printing-only-doc [data-testid="stMain"],
+    body.sm-printing-only-doc .stApp,
+    body.sm-printing-only-doc .block-container {
         background: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
         max-width: 100% !important;
         box-shadow: none !important;
+        overflow: visible !important;
     }
-    #printable-smeta-doc {
-        display: block !important;
+    body.sm-printing-only-doc * {
+        visibility: hidden !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc,
+    body.sm-printing-only-doc #printable-smeta-doc * {
         visibility: visible !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
         margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #FFFFFF !important;
+    }
+    .bottom-done-popup {
+        display: none !important;
     }
 }
 </style>
@@ -996,13 +1004,16 @@ with tab_blank:
             <script key="print-exec-{p_seq}">
             (function() {{
                 try {{
-                    if (window.parent && typeof window.parent.print === "function") {{
-                        window.parent.focus();
-                        window.parent.print();
-                    }} else {{
-                        window.focus();
-                        window.print();
-                    }}
+                    const pDoc = window.parent.document;
+                    const pWin = window.parent;
+                    pDoc.body.classList.add("sm-printing-only-doc");
+                    const cleanup = function() {{
+                        pDoc.body.classList.remove("sm-printing-only-doc");
+                    }};
+                    pWin.addEventListener("afterprint", cleanup, {{ once: true }});
+                    setTimeout(cleanup, 3000);
+                    pWin.focus();
+                    pWin.print();
                 }} catch (e) {{
                     window.print();
                 }}
