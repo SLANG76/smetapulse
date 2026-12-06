@@ -63,11 +63,52 @@ header[data-testid="stHeader"],
 footer {
     display: none !important;
 }
+@keyframes bottomPopupLife {
+    0% {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+    12% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    82% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(10px);
+        visibility: hidden;
+    }
+}
+.bottom-done-popup {
+    position: fixed;
+    right: 28px;
+    bottom: 24px;
+    z-index: 999999;
+    background: #ECFDF5;
+    color: #065F46;
+    border: 2px solid #10B981;
+    border-radius: 14px;
+    padding: 16px 26px;
+    font-size: 20px;
+    font-weight: 800;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+    animation: bottomPopupLife 3.2s ease forwards;
+}
 @media (max-width: 768px) {
     .block-container {
         padding-left: 0.85rem;
         padding-right: 0.85rem;
         padding-top: 1rem;
+    }
+    .bottom-done-popup {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        text-align: center;
+        font-size: 18px;
     }
 }
 @media print {
@@ -92,6 +133,9 @@ footer {
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
+    }
+    .bottom-done-popup {
+        display: none !important;
     }
 }
 </style>
@@ -433,9 +477,12 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
 
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
+if "popup_counter" not in st.session_state:
+    st.session_state["popup_counter"] = 0
 
 def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
+    st.session_state["popup_counter"] += 1
 
 # =========================================================
 # 1. ВЕРХНЯЯ ПАНЕЛЬ НА БЕЛОЙ ПЛАШКЕ
@@ -765,13 +812,10 @@ if st.session_state["ai_mode"] is not None:
                         except Exception:
                             pass
 
-            st.markdown(
-                '<div style="margin-top:14px; padding:12px 18px; background:#ECFDF5; border:1px solid #10B981; '
-                'border-radius:10px; color:#065F46; font-size:18px; font-weight:700; text-align:center;">'
-                '✅ Выполнено'
-                '</div>',
-                unsafe_allow_html=True
-            )
+    st.markdown(
+        f'<div class="bottom-done-popup" data-run="{st.session_state["popup_counter"]}">✅ Выполнено</div>',
+        unsafe_allow_html=True
+    )
 
 # --- ВКЛАДКА 1: БЛАНК СМЕТЫ ---
 with tab_blank:
