@@ -68,8 +68,8 @@ div[data-testid="stVerticalBlockBorderWrapper"] {
 
 html, body, p, span, div, label, li, input, textarea, select, button, [class*="css"] {
     font-family: var(--font-body);
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
 }
 
 html, body, [class*="css"] {
@@ -102,8 +102,8 @@ h1, h2, h3, h4, h5, h6,
     font-family: var(--font-body) !important;
     font-size: 18px !important;
     line-height: 1.55 !important;
-    overflow-wrap: anywhere !important;
-    word-break: break-word !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
 }
 
 [data-testid="stCaptionContainer"] {
@@ -136,7 +136,8 @@ button[kind="secondary"] {
     padding: 10px 18px !important;
     line-height: 1.3 !important;
     white-space: normal !important;
-    overflow-wrap: anywhere !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
 }
 
 [data-baseweb="tab-list"] {
@@ -456,20 +457,20 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
             inc_amt_str = f"{inc_amt:,.2f}".replace(",", " ")
             inc_rows_html += (
                 f'<tr>'
-                f'<td style="border:1px solid #000; padding:10px 12px; text-align:center;">{idx + 1}</td>'
-                f'<td style="border:1px solid #000; padding:10px 14px; text-align:left; overflow-wrap:anywhere;">{basis}</td>'
-                f'<td style="border:1px solid #000; padding:10px 12px; text-align:center; white-space:nowrap;">Нед. {w_val}</td>'
-                f'<td style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700; white-space:nowrap;">{inc_amt_str}</td>'
+                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center; word-break:normal;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:left; word-break:normal; overflow-wrap:break-word;">{basis}</td>'
+                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center; white-space:nowrap;">Нед. {w_val}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700; white-space:nowrap;">{inc_amt_str}</td>'
                 f'</tr>'
             )
 
     if not inc_rows_html:
         inc_rows_html = (
             f'<tr>'
-            f'<td style="border:1px solid #000; padding:10px 12px; text-align:center;">1</td>'
-            f'<td style="border:1px solid #000; padding:10px 14px; text-align:left;">Общий бюджет / планируемые доходы по проекту</td>'
-            f'<td style="border:1px solid #000; padding:10px 12px; text-align:center;">—</td>'
-            f'<td style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700; white-space:nowrap;">{f"{float(total_income):,.2f}".replace(",", " ")}</td>'
+            f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">1</td>'
+            f'<td style="border:1px solid #000; padding:8px 12px; text-align:left; word-break:normal; overflow-wrap:break-word;">Общий бюджет / планируемые доходы по проекту</td>'
+            f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">—</td>'
+            f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700; white-space:nowrap;">{f"{float(total_income):,.2f}".replace(",", " ")}</td>'
             f'</tr>'
         )
 
@@ -480,7 +481,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     if valid_items.empty:
         rows_html = (
             '<tr>'
-            '<td colspan="6" style="border:1px solid #000; padding:20px; text-align:center; color:#64748b; font-size:16px;">'
+            '<td colspan="6" style="border:1px solid #000; padding:18px; text-align:center; color:#64748b; font-size:16px;">'
             'Добавьте статьи затрат во вкладке «Редактор статей затрат», загрузите Excel или включите «Использовать пример»'
             '</td>'
             '</tr>'
@@ -496,12 +497,12 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
             sum_str = f"{row_sum:,.2f}".replace(",", " ")
             rows_html += (
                 f'<tr>'
-                f'<td style="border:1px solid #000; padding:10px 12px; text-align:center;">{idx + 1}</td>'
-                f'<td style="border:1px solid #000; padding:10px 14px; text-align:left; overflow-wrap:anywhere;">{row["Наименование"]}</td>'
-                f'<td style="border:1px solid #000; padding:10px 12px; text-align:center;">{row["Ед. изм."]}</td>'
-                f'<td style="border:1px solid #000; padding:10px 12px; text-align:center; white-space:nowrap;">{qty_str}</td>'
-                f'<td style="border:1px solid #000; padding:10px 14px; text-align:right; white-space:nowrap;">{price_str}</td>'
-                f'<td style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700; white-space:nowrap;">{sum_str}</td>'
+                f'<td style="border:1px solid #000; padding:8px 8px; text-align:center; word-break:normal;">{idx + 1}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:left; word-break:normal; overflow-wrap:break-word;">{row["Наименование"]}</td>'
+                f'<td style="border:1px solid #000; padding:8px 8px; text-align:center; word-break:normal; overflow-wrap:break-word;">{row["Ед. изм."]}</td>'
+                f'<td style="border:1px solid #000; padding:8px 8px; text-align:center; white-space:nowrap;">{qty_str}</td>'
+                f'<td style="border:1px solid #000; padding:8px 10px; text-align:right; white-space:nowrap;">{price_str}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700; white-space:nowrap;">{sum_str}</td>'
                 f'</tr>'
             )
 
@@ -519,66 +520,80 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     disp_executor = executor if executor.strip() else "_______________________________"
 
     inner_body = (
-        f'<div style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:25px; font-weight:700; line-height:1.25; margin-bottom:10px; overflow-wrap:break-word;">'
+        f'<div class="doc-title" style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:25px; font-weight:700; line-height:1.25; margin-bottom:8px; word-break:normal; overflow-wrap:break-word;">'
         f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{doc_num}</u>'
         f'</div>'
-        f'<div style="text-align:center; font-size:17px; line-height:1.45; margin-bottom:26px; overflow-wrap:anywhere;">'
+        f'<div class="doc-subtitle" style="text-align:center; font-size:17px; line-height:1.45; margin-bottom:20px; word-break:normal; overflow-wrap:break-word;">'
         f'по проекту: «<u><b>{disp_project}</b></u>» от «<u>{doc_date}</u>» г.'
         f'</div>'
-        f'<div style="margin-bottom:8px; overflow-wrap:anywhere;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
-        f'<div style="margin-bottom:22px; overflow-wrap:anywhere;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
-        f'<div style="font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-weight:700; font-size:19px; line-height:1.3; margin-bottom:10px;">I. Доходы и поступления</div>'
-        f'<table style="width:100%; border-collapse:collapse; margin-bottom:24px; font-size:16.5px; table-layout:auto;">'
+        f'<div style="margin-bottom:6px; word-break:normal; overflow-wrap:break-word;"><b>Заказчик:</b> <u>{disp_customer}</u></div>'
+        f'<div style="margin-bottom:18px; word-break:normal; overflow-wrap:break-word;"><b>Исполнитель:</b> <u>{disp_executor}</u></div>'
+        f'<div class="sec-title" style="font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-weight:700; font-size:19px; line-height:1.3; margin-bottom:8px;">I. Доходы и поступления</div>'
+        f'<table style="width:100%; border-collapse:collapse; margin-bottom:20px; font-size:16px; table-layout:fixed;">'
+        f'<colgroup>'
+        f'<col style="width:6%;">'
+        f'<col style="width:52%;">'
+        f'<col style="width:16%;">'
+        f'<col style="width:26%;">'
+        f'</colgroup>'
         f'<thead>'
         f'<tr style="background:#f1f5f9;">'
-        f'<th style="border:1px solid #000; padding:10px; width:56px; text-align:center;">№</th>'
-        f'<th style="border:1px solid #000; padding:10px; text-align:center;">Источник / основание поступления</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:125px; text-align:center;">Срок</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:180px; text-align:center;">Сумма, ₸</th>'
+        f'<th style="border:1px solid #000; padding:8px; text-align:center; word-break:normal;">№</th>'
+        f'<th style="border:1px solid #000; padding:8px; text-align:center; word-break:normal;">Источник / основание поступления</th>'
+        f'<th style="border:1px solid #000; padding:8px; text-align:center; word-break:normal;">Срок</th>'
+        f'<th style="border:1px solid #000; padding:8px; text-align:center; word-break:normal;">Сумма, ₸</th>'
         f'</tr>'
         f'</thead>'
         f'<tbody>'
         f'{inc_rows_html}'
         f'<tr>'
-        f'<td colspan="3" style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700;">ИТОГО ДОХОДЫ:</td>'
-        f'<td style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700; white-space:nowrap;">{inc_str}</td>'
+        f'<td colspan="3" style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">ИТОГО ДОХОДЫ:</td>'
+        f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700; white-space:nowrap;">{inc_str}</td>'
         f'</tr>'
         f'</tbody>'
         f'</table>'
-        f'<div style="font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-weight:700; font-size:19px; line-height:1.3; margin-bottom:10px;">II. Расходы по смете</div>'
-        f'<table style="width:100%; border-collapse:collapse; margin-bottom:24px; font-size:16.5px; table-layout:auto;">'
+        f'<div class="sec-title" style="font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-weight:700; font-size:19px; line-height:1.3; margin-bottom:8px;">II. Расходы по смете</div>'
+        f'<table style="width:100%; border-collapse:collapse; margin-bottom:20px; font-size:16px; table-layout:fixed;">'
+        f'<colgroup>'
+        f'<col style="width:6%;">'
+        f'<col style="width:38%;">'
+        f'<col style="width:10%;">'
+        f'<col style="width:10%;">'
+        f'<col style="width:17%;">'
+        f'<col style="width:19%;">'
+        f'</colgroup>'
         f'<thead>'
         f'<tr style="background:#f1f5f9;">'
-        f'<th style="border:1px solid #000; padding:10px; width:56px; text-align:center;">№</th>'
-        f'<th style="border:1px solid #000; padding:10px; text-align:center;">Наименование статьи затрат</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:105px; text-align:center;">Ед. изм.</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:95px; text-align:center;">Кол-во</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:155px; text-align:center;">Цена, ₸</th>'
-        f'<th style="border:1px solid #000; padding:10px; width:180px; text-align:center;">Сумма, ₸</th>'
+        f'<th style="border:1px solid #000; padding:8px 6px; text-align:center; word-break:normal;">№</th>'
+        f'<th style="border:1px solid #000; padding:8px 8px; text-align:center; word-break:normal;">Наименование статьи затрат</th>'
+        f'<th style="border:1px solid #000; padding:8px 6px; text-align:center; word-break:normal;">Ед. изм.</th>'
+        f'<th style="border:1px solid #000; padding:8px 6px; text-align:center; word-break:normal;">Кол-во</th>'
+        f'<th style="border:1px solid #000; padding:8px 8px; text-align:center; word-break:normal;">Цена, ₸</th>'
+        f'<th style="border:1px solid #000; padding:8px 8px; text-align:center; word-break:normal;">Сумма, ₸</th>'
         f'</tr>'
         f'</thead>'
         f'<tbody>'
         f'{rows_html}'
         f'<tr>'
-        f'<td colspan="5" style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700;">ИТОГО РАСХОДЫ:</td>'
-        f'<td style="border:1px solid #000; padding:10px 14px; text-align:right; font-weight:700; white-space:nowrap;">{exp_str}</td>'
+        f'<td colspan="5" style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700;">ИТОГО РАСХОДЫ:</td>'
+        f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700; white-space:nowrap;">{exp_str}</td>'
         f'</tr>'
         f'</tbody>'
         f'</table>'
-        f'<div style="border:1px solid #000; padding:22px 26px; margin-bottom:34px; font-size:17px; line-height:1.55; background:#fafafa; break-inside:avoid; overflow-wrap:anywhere;">'
-        f'<div style="margin-bottom:10px;"><b>Общий бюджет / Доходы:</b> {inc_str} ₸</div>'
-        f'<div style="margin-bottom:10px;"><b>Итого затраты:</b> {exp_str} ₸</div>'
-        f'<div style="margin-bottom:10px; color:{profit_color}; font-weight:700; font-size:18px;">'
+        f'<div class="summary-box" style="border:1px solid #000; padding:16px 20px; margin-bottom:24px; font-size:16.5px; line-height:1.5; background:#fafafa; word-break:normal; overflow-wrap:break-word;">'
+        f'<div style="margin-bottom:8px;"><b>Общий бюджет / Доходы:</b> {inc_str} ₸</div>'
+        f'<div style="margin-bottom:8px;"><b>Итого затраты:</b> {exp_str} ₸</div>'
+        f'<div style="margin-bottom:8px; color:{profit_color}; font-weight:700; font-size:17.5px;">'
         f'Планируемая чистая прибыль (Маржа {margin}%): {prof_str} ₸'
         f'</div>'
         f'<div><b>Прибыль прописью:</b> <i>{profit_words}</i></div>'
         f'</div>'
-        f'<table style="width:100%; border-collapse:collapse; font-size:16.5px; line-height:1.5; margin-top:12px; break-inside:avoid;">'
+        f'<table style="width:100%; border-collapse:collapse; font-size:16px; line-height:1.45; margin-top:10px; table-layout:fixed;">'
         f'<tr>'
-        f'<td style="width:50%; vertical-align:top; padding-right:20px; overflow-wrap:anywhere;">'
+        f'<td style="width:50%; vertical-align:top; padding-right:16px; word-break:normal; overflow-wrap:break-word;">'
         f'Смету составил (Исполнитель): ______________ / <u>{disp_executor}</u>'
         f'</td>'
-        f'<td style="width:50%; vertical-align:top; padding-left:20px; overflow-wrap:anywhere;">'
+        f'<td style="width:50%; vertical-align:top; padding-left:16px; word-break:normal; overflow-wrap:break-word;">'
         f'Смету утвердил (Заказчик): ______________ / <u>{disp_customer}</u><br><br>'
         f'<b>М.П.</b>'
         f'</td>'
@@ -588,8 +603,8 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
 
     card_html = (
         f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
-        f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:38px 44px; color:#000000; '
-        f'font-family:\'Open Sans\', Arial, Helvetica, sans-serif; font-size:17px; line-height:1.5; overflow-wrap:anywhere;">'
+        f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:32px 38px; color:#000000; '
+        f'font-family:\'Open Sans\', Arial, Helvetica, sans-serif; font-size:17px; line-height:1.5; word-break:normal; overflow-wrap:break-word;">'
         f'{inner_body}'
         f'</div>'
     )
@@ -598,7 +613,11 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
         '<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">'
         f'<title>Смета доходов и расходов № {doc_num}</title>'
-        '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: \'Open Sans\', Arial, Helvetica, sans-serif; font-size: 16.5px; line-height: 1.5; overflow-wrap: anywhere; }</style>'
+        '<style>'
+        '@page { size: A4 portrait; margin: 8mm; }'
+        'body { margin: 16px; background: #fff; color: #000; font-family: \'Open Sans\', Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; word-break: normal; overflow-wrap: break-word; }'
+        '@media print { body { margin: 0; } }'
+        '</style>'
         '</head><body>'
         f'{inner_body}'
         '<script>window.onload = function() { setTimeout(function() { window.print(); }, 150); };</script>'
@@ -1029,7 +1048,7 @@ if st.session_state["ai_mode"] is not None:
                                     config=types.GenerateContentConfig(temperature=0.2)
                                 )
                                 st.markdown(
-                                    f'<div style="font-family:\'Open Sans\', sans-serif; font-size:17.5px; line-height:1.55; color:#334155; margin-top:8px; overflow-wrap:anywhere;">'
+                                    f'<div style="font-family:\'Open Sans\', sans-serif; font-size:17.5px; line-height:1.55; color:#334155; margin-top:8px; overflow-wrap:break-word; word-break:normal;">'
                                     f'<b>Комментарий AI-аналитика:</b> {resp.text}'
                                     f'</div>',
                                     unsafe_allow_html=True
