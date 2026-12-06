@@ -480,9 +480,17 @@ if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
 if "popup_counter" not in st.session_state:
     st.session_state["popup_counter"] = 0
+if "chat_messages" not in st.session_state:
+    st.session_state["chat_messages"] = []
+if "pending_chat_prompt" not in st.session_state:
+    st.session_state["pending_chat_prompt"] = None
 
 def set_ai_mode(mode_name):
     st.session_state["ai_mode"] = mode_name
+    st.session_state["popup_counter"] += 1
+
+def queue_chat_prompt(text):
+    st.session_state["pending_chat_prompt"] = text
     st.session_state["popup_counter"] += 1
 
 # =========================================================
@@ -746,6 +754,115 @@ margin_pct_val = round((net_profit_val / float(effective_income) * 100), 1) if f
 
 def fmt(num):
     return f"{num:,.0f} ₸".replace(",", " ")
+
+# --- УТОЧНЯЮЩИЕ ВОПРОСЫ И СЦЕНАРИИ («ЧТО ЕСЛИ») ---
+def build_clarifying_questions():
+    questions = []
+    valid_s = active_smeta[active_smeta["Наименование"].astype(str).str.strip() != ""]
+    if valid_s.empty and effective_income == 0:
+        questions.append("Смета и график поступлений пока пусты — загрузить пример, ввести статьи вручную или загрузить `.xlsx`?")
+    if valid_s.empty is False and float(active_smeta["Факт"].sum()) == 0:
+        questions.append("Фактические оплаты не указаны — считать прогноз строго по плановым ценам или заложить буфер на удорожание?")
+    if effective_income == 0:
+        questions.append("Доходы / поступления равны 0 ₸ — какой бюджет по договору и на какой неделе ожидается первый платёж?")
+    if not gap_rows.empty:
+        questions.append(f"На неделях {gap_weeks_str} прогнозируется дефицит {fmt(abs(min_balance))} — можно ли сдвинуть аванс от заказчика или перенести часть расходов?")
+    if not questions:
+        questions.append("Данные заполнены — хотите смоделировать сценарий «что если» (например, сдвиг оплаты или рост затрат на 10%)?")
+    return questions[:2]
+
+def build_smeta_snapshot():
+    lines = [
+        f"Проект: {project_name or 'не указан'} | Смета №{doc_num}",
+        f"Стартовый остаток: {fmt(current_cash)} | Доходы: {fmt(effective_income)} | Расходы (план): {fmt(total_exp_val)} | Прогноз расходов: {fmt(active_smeta['Расход_прогноз'].sum())}",
+        f"Чистая прибыль (план): {fmt(net_profit_val)} ({margin_pct_val}%) | Мин. остаток: {fmt(min_balance)} | Недели кассового разрыва: {gap_weeks_str}"
+    ]
+    valid_s = active_smeta[active_smeta["Наименование"].astype(str).str.strip() != ""]
+    if not valid_s.empty:
+        lines.append("Статьи расходов:")
+        for _, r in valid_s.iterrows():
+            lines.append(
+                f"- Нед.{int(r['Неделя'])} | {r['Раздел']} | {r['Наименование']}: "
+                f"кол-во {r['Кол-во']} {r['Ед. изм.']}, цена {fmt(r['Цена'])}, план {fmt(r['План'])}, факт {fmt(r['Факт'])}"
+            )
+    valid_i = active_income[(active_income["Сумма"] != 0) | (active_income["Основание платежа"].str.strip() != "")]
+    if not valid_i.empty:
+        lines.append("Поступления:")
+        for _, r in valid_i.iterrows():
+            lines.append(f"- Нед.{int(r['Неделя'])}: {fmt(r['Сумма'])} ({r['Основание платежа']})")
+    return "\n".join(lines)
+
+def generate_ai_reply(user_question):
+    api_key = st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+    snapshot = build_smeta_snapshot()
+
+    if api_key:
+        try:
+            client = genai.Client(api_key=api_key)
+            history_txt = "\n".join(
+                [f"{'Пользователь' if m['role'] == 'user' else 'Ассистент'}: {m['content']}" for m in st.session_state["chat_messages"][-6:]]
+            )
+            prompt = (
+                "Ты финансовый контролёр и ассистент по сметам и денежному потоку. Отвечай по-русски, чётко, с конкретными цифрами в ₸, "
+                "при необходимости задай 1 короткий уточняющий вопрос в конце.\n\n"
+                f"ДАННЫЕ СМЕТЫ:\n{snapshot}\n\n"
+                f"ИСТОРИЯ ДИАЛОГА:\n{history_txt}\n\n"
+                f"ВОПРОС ПОЛЬЗОВАТЕЛЯ: {user_question}"
+            )
+            resp = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.25)
+            )
+            if resp.text:
+                return resp.text.strip()
+        except Exception:
+            pass
+
+    # Локальный расчётный ответ, если ключ API не задан или недоступен
+    q_low = user_question.lower()
+    if active_smeta["Наименование"].astype(str).str.strip().ne("").any() is False and effective_income == 0:
+        return (
+            "Сейчас смета пустая — доходы и статьи расходов ещё не заполнены. "
+            "Включите **«Использовать пример»** вверху или заполните таблицы во вкладке **«Редактор статей затрат»**.\n\n"
+            "**Уточнение:** с чего начнём — с загрузки примера или с ввода ваших статей и поступлений?"
+        )
+
+    if "разрыв" in q_low or "дефицит" in q_low or "остаток" in q_low:
+        if not gap_rows.empty:
+            return (
+                f"Кассовый разрыв выявлен на неделях **{gap_weeks_str}**, минимальный остаток составляет **{fmt(min_balance)}** "
+                f"(нехватка до нуля — **{fmt(abs(min_balance))}**).\n"
+                f"Чтобы закрыть его: перенесите часть поступлений на более раннюю неделю или сдвиньте оплату статей на неделю позже.\n\n"
+                f"**Уточнение:** какую сумму или долю платежа заказчик готов перенести раньше?"
+            )
+        return (
+            f"Кассовых разрывов по текущим данным нет: минимальный остаток составляет **{fmt(min_balance)}**.\n\n"
+            f"**Уточнение:** проверить сценарий при задержке главного поступления на 1–2 недели?"
+        )
+
+    if "оптимиз" in q_low or "уреза" in q_low or "цен" in q_low or "перерасход" in q_low:
+        valid_s = active_smeta[active_smeta["Наименование"].astype(str).str.strip() != ""].sort_values("План", ascending=False)
+        top_lines = "\n".join([f"- **{r['Наименование']}** (нед. {int(r['Неделя'])}): план {fmt(r['План'])}, факт {fmt(r['Факт'])}" for _, r in valid_s.head(3).iterrows()])
+        return (
+            f"Текущие расходы по плану — **{fmt(total_exp_val)}**, прибыль — **{fmt(net_profit_val)}** (маржа **{margin_pct_val}%**).\n"
+            f"Крупнейшие статьи по плану:\n{top_lines}\n\n"
+            f"**Уточнение:** на сколько процентов хотите сократить затраты или какую статью нельзя урезать?"
+        )
+
+    return (
+        f"По смете № **{doc_num}**: доходы **{fmt(effective_income)}**, расходы по плану **{fmt(total_exp_val)}**, "
+        f"чистая прибыль **{fmt(net_profit_val)}** (маржа **{margin_pct_val}%**), разрывы: **{gap_weeks_str}**.\n\n"
+        f"**Уточнение:** какой сценарий «что если» посчитать — сдвиг поступлений, рост цен или изменение бюджета?"
+    )
+
+# Обработка отложенного промпта из быстрых кнопок / уточнений
+if st.session_state["pending_chat_prompt"]:
+    q_text = st.session_state["pending_chat_prompt"]
+    st.session_state["pending_chat_prompt"] = None
+    st.session_state["chat_messages"].append({"role": "user", "content": q_text})
+    reply_text = generate_ai_reply(q_text)
+    st.session_state["chat_messages"].append({"role": "assistant", "content": reply_text})
 
 # =========================================================
 # ВЫВОД РЕЗУЛЬТАТА AI-ПРОВЕРКИ (СРАЗУ ПОД КНОПКАМИ)
@@ -1038,6 +1155,60 @@ with tab_cf:
             cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
+
+# =========================================================
+# 4. ДИАЛОГ С ИИ ПО СМЕТЕ, УТОЧНЯЮЩИЕ ВОПРОСЫ И СЦЕНАРИИ
+# =========================================================
+with st.container(border=True):
+    ch_head_l, ch_head_r = st.columns([4, 1], vertical_alignment="center")
+    ch_head_l.markdown("#### Диалог с ИИ по смете и уточняющие вопросы")
+    ch_head_l.caption("Задавайте уточнения по цифрам, кассовым разрывам, перерасходам и сценариям «что если»")
+    if ch_head_r.button("Очистить чат", use_container_width=True):
+        st.session_state["chat_messages"] = []
+        st.rerun()
+
+    # Уточняющие вопросы по текущему состоянию сметы
+    clar_qs = build_clarifying_questions()
+    st.markdown("**Уточняющие вопросы по текущей смете:**")
+    q_cols = st.columns(len(clar_qs))
+    for idx, q_item in enumerate(clar_qs):
+        q_cols[idx].button(
+            q_item,
+            key=f"clar_q_{idx}",
+            on_click=queue_chat_prompt,
+            args=(q_item,),
+            use_container_width=True
+        )
+
+    # Быстрые сценарии «что если» и типовые запросы
+    st.markdown("**Быстрые запросы и сценарии «что если»:**")
+    s1, s2, s3, s4 = st.columns(4)
+    s1.button("Как закрыть разрыв?", key="preset_gap", on_click=queue_chat_prompt, args=("Как закрыть кассовый разрыв по текущей смете?",), use_container_width=True)
+    s2.button("Где урезать затраты?", key="preset_opt", on_click=queue_chat_prompt, args=("Какие статьи затрат можно оптимизировать в первую очередь и насколько?",), use_container_width=True)
+    s3.button("Что если расходы +10%?", key="preset_plus10", on_click=queue_chat_prompt, args=("Что если фактические расходы вырастут на 10% — как изменятся прибыль и остаток?",), use_container_width=True)
+    s4.button("Что если сдвиг оплаты?", key="preset_shift", on_click=queue_chat_prompt, args=("Что если поступление с 3-й недели сдвинется на 4-ю неделю?",), use_container_width=True)
+
+    # История сообщений
+    for msg in st.session_state["chat_messages"]:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    # Ввод нового вопроса в диалоге
+    user_chat_input = st.chat_input("Напишите вопрос или уточнение по смете (например: «Хватит ли аванса на 2-ю неделю?»)")
+    if user_chat_input:
+        st.session_state["chat_messages"].append({"role": "user", "content": user_chat_input})
+        with st.chat_message("user"):
+            st.markdown(user_chat_input)
+        with st.chat_message("assistant"):
+            with st.spinner("Анализирую смету..."):
+                ans = generate_ai_reply(user_chat_input)
+            st.markdown(ans)
+        st.session_state["chat_messages"].append({"role": "assistant", "content": ans})
+        st.session_state["popup_counter"] += 1
+        st.markdown(
+            f'<div class="bottom-done-popup" data-run="{st.session_state["popup_counter"]}">✅ Выполнено</div>',
+            unsafe_allow_html=True
+        )
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
