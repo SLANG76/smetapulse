@@ -8,6 +8,7 @@ import numpy as np
 import plotly.graph_objects as go
 import plotly.express as px
 import streamlit as st
+import streamlit.components.v1 as components
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -98,6 +99,37 @@ footer {
     pointer-events: none;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
+}
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+    html, body, [data-testid="stAppViewContainer"], .stApp, [data-testid="stMain"], .block-container {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    .stButton,
+    .stDownloadButton,
+    [data-baseweb="tab-list"],
+    .bottom-done-popup,
+    iframe {
+        display: none !important;
+    }
+    #printable-smeta-doc {
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 16px 24px !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #FFFFFF !important;
+    }
 }
 @media (max-width: 768px) {
     .block-container {
@@ -598,6 +630,8 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
+if "print_trigger_seq" not in st.session_state:
+    st.session_state["print_trigger_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -609,6 +643,10 @@ def set_ai_mode(mode_name):
 
 def clear_chat_action():
     st.session_state["chat_messages"] = []
+    trigger_done_popup()
+
+def trigger_print_action():
+    st.session_state["print_trigger_seq"] += 1
     trigger_done_popup()
 
 # =========================================================
@@ -1055,17 +1093,46 @@ with tab_blank:
         total_income=effective_income
     )
 
-    _, dl_col = st.columns([4.2, 1.4])
+    _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8])
     dl_col.download_button(
-        label="Бланк для печати (.html)",
+        label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
-        file_name=f"Smeta_{doc_num}_pechat.html",
+        file_name=f"Smeta_{doc_num}.html",
         mime="text/html",
         on_click=trigger_done_popup,
         use_container_width=True
     )
+    pr_col.button(
+        "Печать",
+        key="btn_print_smeta",
+        on_click=trigger_print_action,
+        use_container_width=True
+    )
 
     st.markdown(blank_html, unsafe_allow_html=True)
+
+    if st.session_state["print_trigger_seq"] > 0:
+        p_seq = st.session_state["print_trigger_seq"]
+        components.html(
+            f"""
+            <!-- trigger-{p_seq} -->
+            <script>
+                setTimeout(function() {{
+                    try {{
+                        if (window.parent && typeof window.parent.print === "function") {{
+                            window.parent.print();
+                        }} else {{
+                            window.print();
+                        }}
+                    }} catch (e) {{
+                        window.print();
+                    }}
+                }}, 150);
+            </script>
+            """,
+            height=0,
+            width=0
+        )
 
 # --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ С ВЫБОРОМ ПОДХОДЯЩЕГО ТИПА ГРАФИКА ---
 with tab_cf:
@@ -1278,7 +1345,7 @@ with tab_atk:
 
     _, atk_dl_col = st.columns([4.2, 1.4])
     atk_dl_col.download_button(
-        label="Скачать АТК для печати (.html)",
+        label="Скачать АТК (.html)",
         data=atk_standalone_html.encode("utf-8"),
         file_name=f"ATK_{atk_num}.html",
         mime="text/html",
