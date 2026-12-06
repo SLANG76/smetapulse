@@ -1,7 +1,6 @@
 import io
 import os
 import time
-import json
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -101,6 +100,22 @@ footer {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
 }
+.sm-print-btn {
+    width: 100%;
+    background-color: #FF4B4B;
+    color: #FFFFFF;
+    border: 1px solid #FF4B4B;
+    border-radius: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+    cursor: pointer;
+}
+.sm-print-btn:hover {
+    background-color: #E03E3E;
+    border-color: #E03E3E;
+}
 @media (max-width: 768px) {
     .block-container {
         padding-left: 0.85rem;
@@ -123,7 +138,8 @@ footer {
     [data-testid="stSidebar"],
     [data-testid="stHeader"],
     [data-testid="stToolbar"],
-    .bottom-done-popup {
+    .bottom-done-popup,
+    .sm-print-btn {
         display: none !important;
     }
     html, body,
@@ -494,45 +510,6 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     )
     return html, total_expenses, profit, margin
 
-def open_print_window(doc_html, title="Смета доходов и расходов"):
-    standalone_doc = (
-        '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
-        f'<title>{title}</title>'
-        '<style>'
-        '@page { size: A4 portrait; margin: 12mm; }'
-        'body { margin: 0; padding: 16px; background: #ffffff; color: #000000; font-family: Arial, Helvetica, sans-serif; }'
-        '#printable-smeta-doc { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }'
-        '</style></head><body>'
-        f'{doc_html}'
-        '<script>'
-        'window.addEventListener("load", function() {'
-        '  setTimeout(function() { window.print(); }, 250);'
-        '});'
-        '</script>'
-        '</body></html>'
-    )
-    encoded = json.dumps(standalone_doc)
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            const htmlContent = {encoded};
-            const win = window.open("", "_blank", "width=960,height=820,scrollbars=yes");
-            if (win) {{
-                win.document.open();
-                win.document.write(htmlContent);
-                win.document.close();
-                win.focus();
-            }} else if (window.parent) {{
-                window.parent.print();
-            }}
-        }})();
-        </script>
-        """,
-        height=0,
-        width=0
-    )
-
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
 if "popup_seq" not in st.session_state:
@@ -541,8 +518,6 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
-if "print_seq" not in st.session_state:
-    st.session_state["print_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -554,11 +529,6 @@ def set_ai_mode(mode_name):
 
 def clear_chat_action():
     st.session_state["chat_messages"] = []
-    trigger_done_popup()
-
-def trigger_print_action():
-    st.session_state["print_seq"] += 1
-    st.session_state["do_print"] = True
     trigger_done_popup()
 
 # =========================================================
@@ -1021,11 +991,20 @@ with tab_blank:
         on_click=trigger_done_popup,
         use_container_width=True
     )
-    pr_col.button("Печать", type="primary", on_click=trigger_print_action, use_container_width=True)
-
-    if st.session_state.get("do_print"):
-        st.session_state["do_print"] = False
-        open_print_window(blank_html, title=f"Смета № {doc_num}")
+    pr_col.markdown(
+        """
+        <button type="button" class="sm-print-btn" onclick="
+            const pDoc = window.parent.document;
+            const pop = pDoc.createElement('div');
+            pop.className = 'bottom-done-popup';
+            pop.textContent = '✅ Выполнено';
+            pDoc.body.appendChild(pop);
+            setTimeout(() => pop.remove(), 2400);
+            setTimeout(() => { window.parent.print(); }, 120);
+        ">Печать</button>
+        """,
+        unsafe_allow_html=True
+    )
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
