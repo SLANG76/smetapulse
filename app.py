@@ -100,22 +100,6 @@ footer {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
 }
-.sm-print-btn {
-    width: 100%;
-    background-color: #FF4B4B;
-    color: #FFFFFF;
-    border: 1px solid #FF4B4B;
-    border-radius: 0.5rem;
-    padding: 0.45rem 0.75rem;
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.5;
-    cursor: pointer;
-}
-.sm-print-btn:hover {
-    background-color: #E03E3E;
-    border-color: #E03E3E;
-}
 @media (max-width: 768px) {
     .block-container {
         padding-left: 0.85rem;
@@ -138,8 +122,7 @@ footer {
     [data-testid="stSidebar"],
     [data-testid="stHeader"],
     [data-testid="stToolbar"],
-    .bottom-done-popup,
-    .sm-print-btn {
+    .bottom-done-popup {
         display: none !important;
     }
     html, body,
@@ -154,6 +137,8 @@ footer {
         box-shadow: none !important;
     }
     #printable-smeta-doc {
+        display: block !important;
+        visibility: visible !important;
         border: none !important;
         box-shadow: none !important;
         padding: 0 !important;
@@ -518,6 +503,8 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
+if "print_seq" not in st.session_state:
+    st.session_state["print_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -529,6 +516,10 @@ def set_ai_mode(mode_name):
 
 def clear_chat_action():
     st.session_state["chat_messages"] = []
+    trigger_done_popup()
+
+def trigger_print_action():
+    st.session_state["print_seq"] += 1
     trigger_done_popup()
 
 # =========================================================
@@ -991,20 +982,36 @@ with tab_blank:
         on_click=trigger_done_popup,
         use_container_width=True
     )
-    pr_col.markdown(
-        """
-        <button type="button" class="sm-print-btn" onclick="
-            const pDoc = window.parent.document;
-            const pop = pDoc.createElement('div');
-            pop.className = 'bottom-done-popup';
-            pop.textContent = '✅ Выполнено';
-            pDoc.body.appendChild(pop);
-            setTimeout(() => pop.remove(), 2400);
-            setTimeout(() => { window.parent.print(); }, 120);
-        ">Печать</button>
-        """,
-        unsafe_allow_html=True
+    pr_col.button(
+        "Печать",
+        key="btn_print_smeta",
+        on_click=trigger_print_action,
+        use_container_width=True
     )
+
+    if st.session_state["print_seq"] > 0:
+        p_seq = st.session_state["print_seq"]
+        components.html(
+            f"""
+            <script key="print-exec-{p_seq}">
+            (function() {{
+                try {{
+                    if (window.parent && typeof window.parent.print === "function") {{
+                        window.parent.focus();
+                        window.parent.print();
+                    }} else {{
+                        window.focus();
+                        window.print();
+                    }}
+                }} catch (e) {{
+                    window.print();
+                }}
+            }})();
+            </script>
+            """,
+            height=0,
+            width=0
+        )
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
