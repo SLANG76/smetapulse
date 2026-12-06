@@ -115,42 +115,66 @@ footer {
 }
 @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 8mm;
 }
 @media print {
-    body.sm-printing-only-doc,
-    body.sm-printing-only-doc [data-testid="stAppViewContainer"],
-    body.sm-printing-only-doc [data-testid="stMain"],
-    body.sm-printing-only-doc .stApp,
-    body.sm-printing-only-doc .block-container {
+    html, body,
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"],
+    [data-testid="stMainBlockContainer"],
+    .stApp,
+    .block-container {
         background: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
         max-width: 100% !important;
+        width: 100% !important;
         box-shadow: none !important;
         overflow: visible !important;
     }
-    body.sm-printing-only-doc * {
-        visibility: hidden !important;
-    }
-    body.sm-printing-only-doc #printable-smeta-doc,
-    body.sm-printing-only-doc #printable-smeta-doc * {
-        visibility: visible !important;
+    body.sm-printing-only-doc [data-testid="stVerticalBlock"] > div:not(:has(#printable-smeta-doc)),
+    body.sm-printing-only-doc [data-testid="stHorizontalBlock"]:not(:has(#printable-smeta-doc)),
+    body.sm-printing-only-doc [data-testid="stTabs"] > div[role="tablist"],
+    body.sm-printing-only-doc [data-testid="stTabs"] [data-testid="stVerticalBlock"] > div:not(:has(#printable-smeta-doc)),
+    body.sm-printing-only-doc .stButton,
+    body.sm-printing-only-doc .stDownloadButton,
+    body.sm-printing-only-doc .bottom-done-popup {
+        display: none !important;
     }
     body.sm-printing-only-doc #printable-smeta-doc {
-        position: absolute !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
+        display: block !important;
         border: none !important;
         border-radius: 0 !important;
         box-shadow: none !important;
-        background: #FFFFFF !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+        font-size: 13px !important;
+        line-height: 1.35 !important;
     }
-    .bottom-done-popup {
-        display: none !important;
+    body.sm-printing-only-doc #printable-smeta-doc > div:first-child {
+        font-size: 18px !important;
+        margin-bottom: 4px !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc > div:nth-child(2) {
+        font-size: 13px !important;
+        margin-bottom: 12px !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc > div:nth-child(4) {
+        margin-bottom: 12px !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc table {
+        margin-bottom: 12px !important;
+        font-size: 12.5px !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc th,
+    body.sm-printing-only-doc #printable-smeta-doc td {
+        padding: 5px 8px !important;
+    }
+    body.sm-printing-only-doc #printable-smeta-doc > div[style*="border:1px solid #000"] {
+        padding: 12px 16px !important;
+        margin-bottom: 16px !important;
+        font-size: 13px !important;
     }
 }
 </style>
