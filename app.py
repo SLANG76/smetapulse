@@ -66,35 +66,37 @@ footer {
 @keyframes bottomPopupLife {
     0% {
         opacity: 0;
-        transform: translateY(18px);
+        transform: translate(-50%, 20px);
     }
     12% {
         opacity: 1;
-        transform: translateY(0);
+        transform: translate(-50%, 0);
     }
     82% {
         opacity: 1;
-        transform: translateY(0);
+        transform: translate(-50%, 0);
     }
     100% {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translate(-50%, 12px);
         visibility: hidden;
     }
 }
 .bottom-done-popup {
     position: fixed;
-    right: 28px;
+    left: 50%;
     bottom: 24px;
+    transform: translateX(-50%);
     z-index: 999999;
     background: #ECFDF5;
     color: #065F46;
     border: 2px solid #10B981;
-    border-radius: 14px;
-    padding: 16px 26px;
-    font-size: 20px;
+    border-radius: 16px;
+    padding: 20px 44px;
+    font-size: 24px;
     font-weight: 800;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+    white-space: nowrap;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 3.2s ease forwards;
 }
 @media (max-width: 768px) {
@@ -104,11 +106,10 @@ footer {
         padding-top: 1rem;
     }
     .bottom-done-popup {
-        left: 16px;
-        right: 16px;
-        bottom: 16px;
-        text-align: center;
-        font-size: 18px;
+        left: 50%;
+        bottom: 18px;
+        padding: 16px 28px;
+        font-size: 20px;
     }
 }
 @media print {
