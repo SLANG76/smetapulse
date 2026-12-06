@@ -22,147 +22,124 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-if "print_target" not in st.session_state:
-    st.session_state["print_target"] = "smeta"
-
-active_print_id = "printable-cf-doc" if st.session_state["print_target"] == "cf" else "printable-smeta-doc"
-
 # --- ПОДКЛЮЧЕНИЕ ШРИФТОВ OPEN SANS И FUTURA + УВЕЛИЧЕННЫЕ РАЗМЕРЫ ---
-st.markdown(f"""
+st.markdown("""
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Futura:wght@500;600;700&family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
-:root {{
+:root {
     --font-heading: "Futura", "Century Gothic", "Trebuchet MS", Arial, sans-serif;
     --font-body: "Open Sans", Arial, Helvetica, sans-serif;
-}}
+}
 [data-testid="stAppViewContainer"],
-.stApp {{
+.stApp {
     background-color: #94A3B8 !important;
     font-family: var(--font-body) !important;
-}}
-[data-testid="stMain"] {{
+}
+[data-testid="stMain"] {
     background: transparent !important;
-}}
-.block-container {{
+}
+.block-container {
     background-color: #FFFFFF !important;
     padding-top: 1.5rem;
     padding-bottom: 3rem;
     padding-left: 2.5rem;
     padding-right: 2.5rem;
     max-width: 1680px !important;
-}}
-div[data-testid="stVerticalBlockBorderWrapper"] {{
+}
+div[data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #FFFFFF !important;
     border: 1px solid #CBD5E1 !important;
     border-radius: 14px !important;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
     padding: 0.45rem !important;
-}}
+}
 html, body, p, span, div, label, li, td, th, input, textarea, select, button,
-[class*="css"], [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {{
+[class*="css"], [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {
     font-family: var(--font-body) !important;
-}}
-html, body, [class*="css"] {{
+}
+html, body, [class*="css"] {
     font-size: 18px !important;
-}}
-p, li, label, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {{
+}
+p, li, label, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {
     font-size: 18px !important;
     line-height: 1.5 !important;
-}}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{
+}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {
     font-size: 16px !important;
     line-height: 1.4 !important;
-}}
+}
 h1, h2, h3, h4, h5, h6,
 [data-testid="stHeading"] h1,
 [data-testid="stHeading"] h2,
 [data-testid="stHeading"] h3,
 [data-testid="stHeading"] h4,
 [data-testid="stHeading"] h5,
-[data-testid="stHeading"] h6 {{
+[data-testid="stHeading"] h6 {
     font-family: var(--font-heading) !important;
     letter-spacing: 0.01em;
-}}
-h2, [data-testid="stHeading"] h2 {{
+}
+h2, [data-testid="stHeading"] h2 {
     font-size: 36px !important;
     font-weight: 700 !important;
-}}
-h4, [data-testid="stHeading"] h4 {{
+}
+h4, [data-testid="stHeading"] h4 {
     font-size: 24px !important;
     font-weight: 700 !important;
-}}
-h5, [data-testid="stHeading"] h5 {{
+}
+h5, [data-testid="stHeading"] h5 {
     font-size: 21px !important;
     font-weight: 700 !important;
-}}
-/* Кнопки вне загрузчика файлов — текст влезает полностью */
-button:not([data-testid="stFileUploader"] *),
-[data-testid="baseButton-secondary"]:not([data-testid="stFileUploader"] *),
-[data-testid="baseButton-primary"]:not([data-testid="stFileUploader"] *),
-[data-testid="stDownloadButton"] button,
-[data-testid="stFormSubmitButton"] button {{
-    font-family: var(--font-body) !important;
-    font-size: 15px !important;
-    font-weight: 600 !important;
-    padding: 0.4rem 0.5rem !important;
-    line-height: 1.2 !important;
-    white-space: nowrap !important;
-}}
-button:not([data-testid="stFileUploader"] *) p,
-[data-testid="baseButton-secondary"]:not([data-testid="stFileUploader"] *) p,
-[data-testid="baseButton-primary"]:not([data-testid="stFileUploader"] *) p,
-[data-testid="stDownloadButton"] button p,
-[data-testid="stFormSubmitButton"] button p {{
-    font-size: 15px !important;
-    line-height: 1.2 !important;
-    white-space: nowrap !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-}}
-input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {{
+}
+button, [data-testid="baseButton-secondary"], [data-testid="baseButton-primary"],
+[data-testid="stDownloadButton"] button {
     font-family: var(--font-body) !important;
     font-size: 17px !important;
-}}
-button[data-baseweb="tab"] {{
+    font-weight: 600 !important;
+}
+input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {
+    font-family: var(--font-body) !important;
+    font-size: 17px !important;
+}
+button[data-baseweb="tab"] {
     font-family: var(--font-heading) !important;
     font-size: 19px !important;
     font-weight: 600 !important;
     padding: 12px 22px !important;
-}}
-[data-testid="stDataFrame"] * {{
+}
+[data-testid="stDataFrame"] * {
     font-family: var(--font-body) !important;
     font-size: 16.5px !important;
-}}
+}
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
 .stAppDeployButton,
 #MainMenu,
-footer {{
+footer {
     display: none !important;
-}}
-@keyframes bottomPopupLife {{
-    0% {{
+}
+@keyframes bottomPopupLife {
+    0% {
         opacity: 0;
         transform: translate(-50%, 20px);
-    }}
-    12% {{
+    }
+    12% {
         opacity: 1;
         transform: translate(-50%, 0);
-    }}
-    82% {{
+    }
+    82% {
         opacity: 1;
         transform: translate(-50%, 0);
-    }}
-    100% {{
+    }
+    100% {
         opacity: 0;
         transform: translate(-50%, 12px);
         visibility: hidden;
-    }}
-}}
-.bottom-done-popup {{
+    }
+}
+.bottom-done-popup {
     position: fixed;
     left: 50%;
     bottom: 24px;
@@ -179,44 +156,44 @@ footer {{
     white-space: nowrap;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 3.2s ease forwards;
-}}
-@media (max-width: 768px) {{
-    .block-container {{
+}
+@media (max-width: 768px) {
+    .block-container {
         padding-left: 0.85rem;
         padding-right: 0.85rem;
         padding-top: 1rem;
-    }}
-    .bottom-done-popup {{
+    }
+    .bottom-done-popup {
         left: 50%;
         bottom: 18px;
         padding: 16px 28px;
         font-size: 22px !important;
-    }}
-}}
-@page {{
+    }
+}
+@page {
     size: A4 portrait;
     margin: 10mm;
-}}
-@media print {{
+}
+@media print {
     html, body,
     [data-testid="stAppViewContainer"],
     [data-testid="stMain"],
-    .stApp {{
+    .stApp {
         background: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
         overflow: visible !important;
-    }}
-    .block-container {{
+    }
+    .block-container {
         padding: 0 !important;
         margin: 0 !important;
         max-width: 100% !important;
-    }}
-    .block-container *:not(:has(#{active_print_id})):not(#{active_print_id}):not(#{active_print_id} *) {{
+    }
+    .block-container *:not(:has(#printable-smeta-doc)):not(#printable-smeta-doc):not(#printable-smeta-doc *) {
         display: none !important;
-    }}
-    div:has(#{active_print_id}),
-    section:has(#{active_print_id}) {{
+    }
+    div:has(#printable-smeta-doc),
+    section:has(#printable-smeta-doc) {
         margin: 0 !important;
         padding: 0 !important;
         border: none !important;
@@ -226,9 +203,8 @@ footer {{
         width: 100% !important;
         max-width: 100% !important;
         gap: 0 !important;
-    }}
-    #{active_print_id} {{
-        display: block !important;
+    }
+    #printable-smeta-doc {
         position: static !important;
         width: 100% !important;
         margin: 0 !important;
@@ -236,11 +212,11 @@ footer {{
         border: none !important;
         border-radius: 0 !important;
         box-shadow: none !important;
-    }}
-    .bottom-done-popup {{
+    }
+    .bottom-done-popup {
         display: none !important;
-    }}
-}}
+    }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -439,44 +415,6 @@ def get_gemini_api_key():
         pass
     return None
 
-@st.cache_resource
-def get_cached_gemini_client(api_key: str):
-    return genai.Client(api_key=api_key)
-
-def call_gemini_fast(api_key: str, prompt: str, system_instruction: str = "", max_tokens: int = 450):
-    client = get_cached_gemini_client(api_key)
-    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
-    last_err = None
-    for model_name in models_to_try:
-        try:
-            cfg = types.GenerateContentConfig(
-                temperature=0.35,
-                max_output_tokens=max_tokens,
-            )
-            if system_instruction:
-                cfg.system_instruction = system_instruction
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=cfg
-            )
-            if resp and resp.text and resp.text.strip():
-                return resp.text.strip(), None
-        except Exception as e:
-            last_err = f"{type(e).__name__}: {e}"
-            continue
-    return None, last_err or "Пустой ответ от модели"
-
-@st.cache_data(ttl=600, show_spinner=False)
-def get_cached_cfo_comment(api_key: str, doc_num: str, effective_income: float, total_exp_val: float, net_profit_val: float, margin_pct_val: float, gap_weeks_str: str, min_balance: float):
-    prompt = (
-        f"Кратко (2-3 предложения) прокомментируй как финансовый директор смету №{doc_num}: "
-        f"доходы {effective_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
-        f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
-    )
-    txt, err = call_gemini_fast(api_key, prompt, max_tokens=220)
-    return txt, err
-
 # --- ГЕНЕРАЦИЯ HTML ОФИЦИАЛЬНОГО БЛАНКА (ДОХОДЫ + РАСХОДЫ) ---
 def build_printable_html(doc_num, project, doc_date, customer, executor, df_items, df_inc, total_income):
     inc_rows_html = ""
@@ -670,7 +608,7 @@ if "income_editor_df" not in st.session_state:
 # =========================================================
 # 2. РЕКВИЗИТЫ ДОКУМЕНТА И ПАНЕЛЬ AI-ПРОВЕРКИ
 # =========================================================
-col_doc_meta, col_ai = st.columns([1.22, 1.13])
+col_doc_meta, col_ai = st.columns([1.35, 1])
 
 with col_doc_meta:
     with st.container(border=True):
@@ -687,7 +625,7 @@ with col_doc_meta:
 
 with col_ai:
     with st.container(border=True):
-        ai_head_l, ai_head_r = st.columns([2.1, 1.2], vertical_alignment="center")
+        ai_head_l, ai_head_r = st.columns([2.2, 1.2], vertical_alignment="center")
         ai_head_l.markdown("#### Файл сметы и AI-проверка")
         ai_head_r.download_button(
             label="Шаблон Excel",
@@ -708,7 +646,7 @@ with col_ai:
         )
         current_cash = st.number_input("Начальный баланс счёта (₸)", value=float(base_meta["cash"]), step=100000.0)
 
-        b1, b2, b3 = st.columns([1.05, 0.95, 1.25])
+        b1, b2, b3 = st.columns(3)
         b1.button("Проверить разрыв", on_click=set_ai_mode, args=("gap",), use_container_width=True)
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
         b3.button("План действий (ИИ)", on_click=set_ai_mode, args=("plan",), use_container_width=True)
@@ -931,27 +869,33 @@ def generate_ai_reply(user_question):
     snapshot = build_smeta_snapshot()
 
     if api_key:
-        history_txt = "\n".join(
-            [f"{'Пользователь' if m['role'] == 'user' else 'Ассистент'}: {m['content']}" for m in st.session_state["chat_messages"][-4:]]
-        )
-        prompt = (
-            f"АКТУАЛЬНЫЕ ДАННЫЕ СМЕТЫ:\n{snapshot}\n\n"
-            f"ИСТОРИЯ ДИАЛОГА:\n{history_txt}\n\n"
-            f"СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ: {user_question}"
-        )
-        txt, err = call_gemini_fast(
-            api_key=api_key,
-            prompt=prompt,
-            system_instruction=(
-                "Ты живой финансовый ассистент в приложении «СметаПульс». "
-                "Отвечай на русском языке, кратко, по делу и естественно: на общие вопросы отвечай нормально, "
-                "а на вопросы по плану действий, смете, кассовым разрывам, ценам и сценариям «что если» — давай точные расчёты в ₸."
-            ),
-            max_tokens=450
-        )
-        if txt:
-            return txt
-        return f"⚠️ Ошибка обращения к Gemini API: `{err}`. Проверьте `GEMINI_API_KEY` в настройках Secrets."
+        try:
+            client = genai.Client(api_key=api_key)
+            history_txt = "\n".join(
+                [f"{'Пользователь' if m['role'] == 'user' else 'Ассистент'}: {m['content']}" for m in st.session_state["chat_messages"][-8:]]
+            )
+            prompt = (
+                f"АКТУАЛЬНЫЕ ДАННЫЕ СМЕТЫ:\n{snapshot}\n\n"
+                f"ИСТОРИЯ ДИАЛОГА:\n{history_txt}\n\n"
+                f"СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ: {user_question}"
+            )
+            resp = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=(
+                        "Ты живой финансовый ассистент в приложении «СметаПульс». "
+                        "Отвечай на русском языке, по делу и естественно: на общие или разговорные вопросы отвечай нормально, "
+                        "а на вопросы по плану действий, смете, кассовым разрывам, ценам и сценариям «что если» — давай точные расчёты в ₸ "
+                        "и при необходимости задавай 1 короткий уточняющий вопрос."
+                    ),
+                    temperature=0.45
+                )
+            )
+            if resp.text and resp.text.strip():
+                return resp.text.strip()
+        except Exception as e:
+            return f"⚠️ Ошибка обращения к Gemini API: `{type(e).__name__}: {e}`. Проверьте `GEMINI_API_KEY` в настройках Secrets."
 
     q_low = user_question.lower().strip()
     if any(w in q_low for w in ["как дела", "привет", "здравствуй", "кто ты"]):
@@ -989,80 +933,87 @@ if st.session_state["ai_mode"] is not None:
 
             h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
 
-            has_items = active_smeta["Наименование"].astype(str).str.strip().ne("").any()
-            if not has_items and effective_income == 0:
-                st.info("Смета пока пустая. Заполните статьи затрат и доходов во вкладке «Редактор статей затрат», загрузите файл Excel или включите переключатель «Использовать пример» вверху.")
-            else:
-                if mode == "gap":
-                    if not gap_rows.empty:
-                        st.error(f"**Обнаружен кассовый разрыв** на неделях: **{gap_weeks_str}**. Максимальная нехватка средств составит **{fmt(abs(min_balance))}**.")
-                    else:
-                        st.success(f"**Кассовых разрывов не обнаружено.** Минимальный остаток на счёте составит **{fmt(min_balance)}**.")
-                    st.write(f"• Стартовый остаток: **{fmt(current_cash)}** | Поступления: **{fmt(cf['Сумма'].sum() if 'Сумма' in cf.columns else effective_income)}** | Прогноз расходов: **{fmt(active_smeta['Расход_прогноз'].sum())}**.")
+            with st.spinner("Выполняется проверка расчётов и анализ ИИ..."):
+                has_items = active_smeta["Наименование"].astype(str).str.strip().ne("").any()
+                if not has_items and effective_income == 0:
+                    st.info("Смета пока пустая. Заполните статьи затрат и доходов во вкладке «Редактор статей затрат», загрузите файл Excel или включите переключатель «Использовать пример» вверху.")
+                else:
+                    if mode == "gap":
+                        if not gap_rows.empty:
+                            st.error(f"**Обнаружен кассовый разрыв** на неделях: **{gap_weeks_str}**. Максимальная нехватка средств составит **{fmt(abs(min_balance))}**.")
+                        else:
+                            st.success(f"**Кассовых разрывов не обнаружено.** Минимальный остаток на счёте составит **{fmt(min_balance)}**.")
+                        st.write(f"• Стартовый остаток: **{fmt(current_cash)}** | Поступления: **{fmt(cf['Сумма'].sum() if 'Сумма' in cf.columns else effective_income)}** | Прогноз расходов: **{fmt(active_smeta['Расход_прогноз'].sum())}**.")
 
-                elif mode == "prices":
-                    if not anomalies.empty:
-                        st.warning(f"**Найдено {len(anomalies)} поз. с превышением сметных цен** на сумму перерасхода **{fmt(anomalies['Отклонение_тг'].sum())}**.")
-                        for _, a_row in anomalies.iterrows():
-                            st.write(f"• **Неделя {int(a_row['Неделя'])} — {a_row['Наименование']}**: план {fmt(a_row['План'])} → факт {fmt(a_row['Факт'])} (**+{a_row['Отклонение_%']}%**).")
-                    else:
-                        st.success("**Завышений цен не выявлено.** Все фактические оплаты в пределах сметы.")
-                    st.write(f"• Плановая маржа проекта: **{margin_pct_val}%** (чистая прибыль **{fmt(net_profit_val)}**).")
+                    elif mode == "prices":
+                        if not anomalies.empty:
+                            st.warning(f"**Найдено {len(anomalies)} поз. с превышением сметных цен** на сумму перерасхода **{fmt(anomalies['Отклонение_тг'].sum())}**.")
+                            for _, a_row in anomalies.iterrows():
+                                st.write(f"• **Неделя {int(a_row['Неделя'])} — {a_row['Наименование']}**: план {fmt(a_row['План'])} → факт {fmt(a_row['Факт'])} (**+{a_row['Отклонение_%']}%**).")
+                        else:
+                            st.success("**Завышений цен не выявлено.** Все фактические оплаты в пределах сметы.")
+                        st.write(f"• Плановая маржа проекта: **{margin_pct_val}%** (чистая прибыль **{fmt(net_profit_val)}**).")
 
-                elif mode == "plan":
-                    st.info(
-                        f"**1. Риск кассового разрыва:** {'Нехватка средств на неделях ' + gap_weeks_str + ' (дефицит ' + fmt(abs(min_balance)) + ').' if not gap_rows.empty else 'Дефицита средств нет, мин. остаток ' + fmt(min_balance) + '.'}\n\n"
-                        f"**2. Экономика проекта:** Доходы **{fmt(effective_income)}**, расходы по смете **{fmt(total_exp_val)}**, прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
-                        f"**3. Что сделать в первую очередь:**\n"
-                        f"- Проверить счета подрядчиков по статьям с перерасходом ({len(anomalies)} поз. выше сметы).\n"
-                        f"- Согласовать с заказчиком график авансирования под пиковые недели затрат.\n"
-                        f"- Утвердить лимиты затрат в бланке № {doc_num}."
-                    )
-
-                    api_key = get_gemini_api_key()
-                    if api_key:
-                        cfo_txt, cfo_err = get_cached_cfo_comment(
-                            api_key, doc_num, float(effective_income), float(total_exp_val),
-                            float(net_profit_val), float(margin_pct_val), gap_weeks_str, float(min_balance)
+                    elif mode == "plan":
+                        st.info(
+                            f"**1. Риск кассового разрыва:** {'Нехватка средств на неделях ' + gap_weeks_str + ' (дефицит ' + fmt(abs(min_balance)) + ').' if not gap_rows.empty else 'Дефицита средств нет, мин. остаток ' + fmt(min_balance) + '.'}\n\n"
+                            f"**2. Экономика проекта:** Доходы **{fmt(effective_income)}**, расходы по смете **{fmt(total_exp_val)}**, прибыль **{fmt(net_profit_val)} ({margin_pct_val}%)**.\n\n"
+                            f"**3. Что сделать в первую очередь:**\n"
+                            f"- Проверить счета подрядчиков по статьям с перерасходом ({len(anomalies)} поз. выше сметы).\n"
+                            f"- Согласовать с заказчиком график авансирования под пиковые недели затрат.\n"
+                            f"- Утвердить лимиты затрат в бланке № {doc_num}."
                         )
-                        if cfo_txt:
-                            st.caption(f"Комментарий AI-аналитика: {cfo_txt}")
-                        elif cfo_err:
-                            st.caption(f"Комментарий AI-аналитика недоступен: {cfo_err}")
 
-                    # --- СТАТИЧНЫЙ ПРОКРУЧИВАЕМЫЙ ЧАТ С ИИ ВНУТРИ ПЛАНА ДЕЙСТВИЙ ---
-                    st.markdown("---")
-                    ch_top_l, ch_top_r = st.columns([4, 1.2], vertical_alignment="center")
-                    ch_top_l.markdown("##### Чат с ИИ по плану действий")
-                    if ch_top_r.button("Очистить чат", key="clear_plan_chat", use_container_width=True):
-                        st.session_state["chat_messages"] = []
-                        st.rerun()
+                        api_key = get_gemini_api_key()
+                        if api_key:
+                            try:
+                                client = genai.Client(api_key=api_key)
+                                prompt = (
+                                    f"Кратко (3-4 предложения) прокомментируй как финансовый директор смету №{doc_num}: "
+                                    f"доходы {effective_income} тг, расходы {total_exp_val} тг, прибыль {net_profit_val} тг (маржа {margin_pct_val}%), "
+                                    f"кассовый разрыв: {gap_weeks_str}, мин. остаток {min_balance} тг."
+                                )
+                                resp = client.models.generate_content(
+                                    model="gemini-3.5-flash-lite",
+                                    contents=prompt,
+                                    config=types.GenerateContentConfig(temperature=0.2)
+                                )
+                                st.caption(f"Комментарий AI-аналитика: {resp.text}")
+                            except Exception as e:
+                                st.caption(f"Комментарий AI-аналитика недоступен: {e}")
 
-                    chat_scroll_box = st.container(height=280, border=True)
-                    with chat_scroll_box:
-                        if not st.session_state["chat_messages"]:
-                            st.caption("Задайте вопрос по плану действий или сценарию «что если» — переписка листается внутри этого окна.")
-                        for msg in st.session_state["chat_messages"]:
-                            with st.chat_message(msg["role"]):
-                                st.markdown(msg["content"])
+                        # --- СТАТИЧНЫЙ ПРОКРУЧИВАЕМЫЙ ЧАТ С ИИ ВНУТРИ ПЛАНА ДЕЙСТВИЙ ---
+                        st.markdown("---")
+                        ch_top_l, ch_top_r = st.columns([4, 1], vertical_alignment="center")
+                        ch_top_l.markdown("##### Чат с ИИ по плану действий")
+                        if ch_top_r.button("Очистить чат", key="clear_plan_chat", use_container_width=True):
+                            st.session_state["chat_messages"] = []
+                            st.rerun()
 
-                    with st.form("plan_ai_chat_form", clear_on_submit=True):
-                        in_col, btn_col = st.columns([4.8, 1.3], vertical_alignment="bottom")
-                        plan_q = in_col.text_input(
-                            "Вопрос по плану действий",
-                            placeholder="Напишите вопрос по плану или сценарий «что если»...",
-                            label_visibility="collapsed"
-                        )
-                        send_q = btn_col.form_submit_button("Спросить", use_container_width=True)
+                        chat_scroll_box = st.container(height=280, border=True)
+                        with chat_scroll_box:
+                            if not st.session_state["chat_messages"]:
+                                st.caption("Задайте вопрос по плану действий или сценарию «что если» — переписка листается внутри этого окна.")
+                            for msg in st.session_state["chat_messages"]:
+                                with st.chat_message(msg["role"]):
+                                    st.markdown(msg["content"])
 
-                    if send_q and plan_q and plan_q.strip():
-                        q_clean = plan_q.strip()
-                        st.session_state["chat_messages"].append({"role": "user", "content": q_clean})
-                        with st.spinner("ИИ рассчитывает ответ..."):
+                        with st.form("plan_ai_chat_form", clear_on_submit=True):
+                            in_col, btn_col = st.columns([5, 1.2], vertical_alignment="bottom")
+                            plan_q = in_col.text_input(
+                                "Вопрос по плану действий",
+                                placeholder="Напишите вопрос по плану или сценарий «что если»...",
+                                label_visibility="collapsed"
+                            )
+                            send_q = btn_col.form_submit_button("Спросить", use_container_width=True)
+
+                        if send_q and plan_q and plan_q.strip():
+                            q_clean = plan_q.strip()
+                            st.session_state["chat_messages"].append({"role": "user", "content": q_clean})
                             reply_txt = generate_ai_reply(q_clean)
-                        st.session_state["chat_messages"].append({"role": "assistant", "content": reply_txt})
-                        st.session_state["popup_counter"] += 1
-                        st.rerun()
+                            st.session_state["chat_messages"].append({"role": "assistant", "content": reply_txt})
+                            st.session_state["popup_counter"] += 1
+                            st.rerun()
 
     st.markdown(
         f'<div class="bottom-done-popup" data-run="{st.session_state["popup_counter"]}">✅ Выполнено</div>',
@@ -1093,7 +1044,7 @@ with tab_blank:
         '<script>window.onload = function(){ window.print(); };</script>'
         '</body></html>'
     )
-    _, dl_col, pr_col = st.columns([3.3, 1.3, 0.9])
+    _, dl_col, pr_col = st.columns([3.5, 1.1, 0.8])
     dl_col.download_button(
         label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
@@ -1102,7 +1053,6 @@ with tab_blank:
         use_container_width=True
     )
     if pr_col.button("Печать", type="primary", use_container_width=True):
-        st.session_state["print_target"] = "smeta"
         st.session_state["do_print"] = True
         st.rerun()
 
@@ -1110,17 +1060,10 @@ with tab_blank:
 
 # --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ С ВЫБОРОМ ПОДХОДЯЩЕГО ТИПА ГРАФИКА ---
 with tab_cf:
-    cf_top_l, cf_top_r = st.columns([4.1, 1.3], vertical_alignment="center")
-    with cf_top_l:
-        if not gap_rows.empty:
-            st.error(f"Прогнозируется кассовый разрыв на неделях: {gap_weeks_str}. Нехватка средств составит {fmt(abs(min_balance))}.")
-        else:
-            st.success("Денежный поток сбалансирован: кассовых разрывов не ожидается.")
-    with cf_top_r:
-        if st.button("Печать календаря", key="print_cf_btn", type="primary", use_container_width=True):
-            st.session_state["print_target"] = "cf"
-            st.session_state["do_print"] = True
-            st.rerun()
+    if not gap_rows.empty:
+        st.error(f"Прогнозируется кассовый разрыв на неделях: {gap_weeks_str}. Нехватка средств составит {fmt(abs(min_balance))}.")
+    else:
+        st.success("Денежный поток сбалансирован: кассовых разрывов не ожидается.")
 
     if "Неделя" in cf.columns and not cf.empty:
         g_col1, g_col2 = st.columns([1.65, 1])
@@ -1305,64 +1248,6 @@ with tab_cf:
             cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
-
-        # --- ПЕЧАТНАЯ ФОРМА ПЛАТЁЖНОГО КАЛЕНДАРЯ ---
-        cf_rows_html = ""
-        for _, r in cf.iterrows():
-            w_num = int(r["Неделя"])
-            inc_v = f"{float(r['Сумма']):,.2f}".replace(",", " ")
-            exp_v = f"{float(r['Расход_прогноз']):,.2f}".replace(",", " ")
-            rem_v = f"{float(r['Остаток']):,.2f}".replace(",", " ")
-            rem_col = "#DC2626" if float(r["Остаток"]) < 0 else "#000000"
-            cf_rows_html += (
-                f'<tr>'
-                f'<td style="border:1px solid #000; padding:8px; text-align:center;">Неделя {w_num}</td>'
-                f'<td style="border:1px solid #000; padding:8px; text-align:right;">{inc_v}</td>'
-                f'<td style="border:1px solid #000; padding:8px; text-align:right;">{exp_v}</td>'
-                f'<td style="border:1px solid #000; padding:8px; text-align:right; font-weight:700; color:{rem_col};">{rem_v}</td>'
-                f'</tr>'
-            )
-
-        cat_rows_html = ""
-        if not valid_cat.empty:
-            tot_cat = float(valid_cat["План"].sum())
-            for _, cr in valid_cat.iterrows():
-                c_sum = f"{float(cr['План']):,.2f}".replace(",", " ")
-                c_pct = round(float(cr["План"]) / tot_cat * 100, 1) if tot_cat > 0 else 0.0
-                cat_rows_html += (
-                    f'<tr>'
-                    f'<td style="border:1px solid #000; padding:8px;">{cr["Раздел"]}</td>'
-                    f'<td style="border:1px solid #000; padding:8px; text-align:right;">{c_sum}</td>'
-                    f'<td style="border:1px solid #000; padding:8px; text-align:center;">{c_pct}%</td>'
-                    f'</tr>'
-                )
-
-        cf_print_html = (
-            f'<div id="printable-cf-doc" style="display:none; background:#fff; color:#000; font-family:\'Open Sans\', Arial, sans-serif; padding:24px;">'
-            f'<div style="text-align:center; font-family:Futura, Arial, sans-serif; font-size:22px; font-weight:700; margin-bottom:6px;">'
-            f'ПЛАТЁЖНЫЙ КАЛЕНДАРЬ ПО СМЕТЕ № <u>{doc_num}</u>'
-            f'</div>'
-            f'<div style="text-align:center; font-size:15px; margin-bottom:18px;">'
-            f'Проект: «<b>{project_name or "—"}</b>» от {doc_date} г. | Начальный остаток: <b>{fmt(current_cash)}</b> | Мин. остаток: <b>{fmt(min_balance)}</b>'
-            f'</div>'
-            f'<div style="font-weight:700; font-size:17px; margin-bottom:6px;">I. Движение денежных средств по неделям</div>'
-            f'<table style="width:100%; border-collapse:collapse; margin-bottom:20px; font-size:15px;">'
-            f'<thead><tr style="background:#f1f5f9;">'
-            f'<th style="border:1px solid #000; padding:8px;">Неделя</th>'
-            f'<th style="border:1px solid #000; padding:8px;">Поступления, ₸</th>'
-            f'<th style="border:1px solid #000; padding:8px;">Расходы с учётом факта, ₸</th>'
-            f'<th style="border:1px solid #000; padding:8px;">Остаток на счёте, ₸</th>'
-            f'</tr></thead><tbody>{cf_rows_html}</tbody></table>'
-            f'<div style="font-weight:700; font-size:17px; margin-bottom:6px;">II. Структура плановых затрат по разделам</div>'
-            f'<table style="width:100%; border-collapse:collapse; font-size:15px;">'
-            f'<thead><tr style="background:#f1f5f9;">'
-            f'<th style="border:1px solid #000; padding:8px; text-align:left;">Раздел затрат</th>'
-            f'<th style="border:1px solid #000; padding:8px;">Сумма, ₸</th>'
-            f'<th style="border:1px solid #000; padding:8px;">Доля, %</th>'
-            f'</tr></thead><tbody>{cat_rows_html}</tbody></table>'
-            f'</div>'
-        )
-        st.markdown(cf_print_html, unsafe_allow_html=True)
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
