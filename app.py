@@ -1,8 +1,6 @@
 import io
 import os
 import time
-import json
-import base64
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -10,7 +8,6 @@ import numpy as np
 import plotly.graph_objects as go
 import plotly.express as px
 import streamlit as st
-import streamlit.components.v1 as components
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -102,18 +99,38 @@ footer {
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
     animation: bottomPopupLife 2.4s ease forwards;
 }
-.sm-open-html-link {
-    display: inline-block;
-    background: #0F172A;
-    color: #FFFFFF !important;
-    text-decoration: none !important;
-    padding: 8px 16px;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 14px;
-}
-.sm-open-html-link:hover {
-    background: #1E293B;
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 10mm;
+    }
+    html, body, [data-testid="stAppViewContainer"], .stApp, [data-testid="stMain"], .block-container {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    body * {
+        visibility: hidden !important;
+    }
+    #printable-smeta-doc, #printable-smeta-doc * {
+        visibility: visible !important;
+    }
+    #printable-smeta-doc {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 16px 24px !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #FFFFFF !important;
+    }
+    .bottom-done-popup {
+        display: none !important;
+    }
 }
 @media (max-width: 768px) {
     .block-container {
@@ -487,7 +504,6 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
         '<style>@page { size: A4 portrait; margin: 10mm; } body { margin: 24px; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; }</style>'
         '</head><body>'
         f'{inner_body}'
-        '<script>window.onload = function(){ setTimeout(function(){ window.print(); }, 150); };</script>'
         '</body></html>'
     )
     return card_html, standalone_html, total_expenses, profit, margin
@@ -973,48 +989,25 @@ with tab_blank:
     )
     pr_col.button(
         "Печать",
-        key="btn_print_smeta_html",
+        key="btn_print_smeta_direct",
         on_click=prepare_html_print,
         use_container_width=True
     )
 
+    st.markdown(blank_html, unsafe_allow_html=True)
+
     if st.session_state["print_ready"]:
-        b64_html = base64.b64encode(full_standalone_html.encode("utf-8")).decode("ascii")
-        data_uri = f"data:text/html;base64,{b64_html}"
+        st.session_state["print_ready"] = False
         st.markdown(
-            f'<div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; '
-            f'padding:12px 16px; margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">'
-            f'<span style="font-size:14px; color:#0F172A;"><b>Шаблон HTML готов к печати:</b> откройте чистый бланк в отдельной вкладке (печать запустится автоматически).</span>'
-            f'<a class="sm-open-html-link" href="{data_uri}" target="_blank">Открыть бланк HTML для печати</a>'
-            f'</div>',
-            unsafe_allow_html=True
-        )
-        components.html(
-            f"""
+            """
             <script>
-            (function() {{
-                const htmlStr = {json.dumps(full_standalone_html)};
-                const frame = document.createElement("iframe");
-                frame.style.position = "fixed";
-                frame.style.right = "0";
-                frame.style.bottom = "0";
-                frame.style.width = "1px";
-                frame.style.height = "1px";
-                frame.style.opacity = "0";
-                frame.style.border = "0";
-                document.body.appendChild(frame);
-                const doc = frame.contentDocument || frame.contentWindow.document;
-                doc.open();
-                doc.write(htmlStr);
-                doc.close();
-            }})();
+                setTimeout(function() {
+                    window.print();
+                }, 120);
             </script>
             """,
-            height=0,
-            width=0
+            unsafe_allow_html=True
         )
-
-    st.markdown(blank_html, unsafe_allow_html=True)
 
 # --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ С ВЫБОРОМ ПОДХОДЯЩЕГО ТИПА ГРАФИКА ---
 with tab_cf:
