@@ -152,7 +152,7 @@ h5, [data-testid="stHeading"] h5 {{
     font-size: 21px !important;
     font-weight: 700 !important;
 }}
-/* Кнопки: компактные отступы и адаптивный текст без обрезания с многоточием */
+/* Обычные кнопки: компактные отступы без обрезания текста */
 button,
 [data-testid="baseButton-secondary"],
 [data-testid="baseButton-primary"],
@@ -161,20 +161,29 @@ button,
     font-family: var(--font-body) !important;
     font-size: 15.5px !important;
     font-weight: 600 !important;
-    padding: 0.45rem 0.55rem !important;
+    padding: 0.45rem 0.6rem !important;
     line-height: 1.25 !important;
     white-space: normal !important;
     height: auto !important;
-    min-height: 44px !important;
+    min-height: 42px !important;
 }}
-button p,
-[data-testid="baseButton-secondary"] p,
-[data-testid="baseButton-primary"] p,
-[data-testid="stDownloadButton"] button p,
-[data-testid="stFormSubmitButton"] button p {{
-    font-size: 15.5px !important;
-    line-height: 1.25 !important;
+/* Загрузчик файлов: изолируем layout, чтобы текст не наезжал на кнопку */
+[data-testid="stFileUploader"] section {{
+    display: flex !important;
+    align-items: center !important;
+    gap: 14px !important;
+    padding: 12px 16px !important;
+}}
+[data-testid="stFileUploader"] button {{
     white-space: nowrap !important;
+    width: auto !important;
+    min-width: fit-content !important;
+    padding: 8px 16px !important;
+    min-height: 38px !important;
+}}
+[data-testid="stFileUploader"] small,
+[data-testid="stFileUploader"] span {{
+    white-space: normal !important;
 }}
 input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {{
     font-family: var(--font-body) !important;
@@ -1053,7 +1062,6 @@ if st.session_state["ai_mode"] is not None:
                         except Exception as e:
                             st.caption(f"Комментарий AI-аналитика недоступен: {e}")
 
-                    # --- СТАТИЧНЫЙ ПРОКРУЧИВАЕМЫЙ ЧАТ С ИИ ВНУТРИ ПЛАНА ДЕЙСТВИЙ ---
                     st.markdown("---")
                     ch_top_l, ch_top_r = st.columns([4, 1], vertical_alignment="center")
                     ch_top_l.markdown("##### Чат с ИИ по плану действий")
