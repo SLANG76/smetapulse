@@ -634,6 +634,8 @@ if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
 if "print_open_seq" not in st.session_state:
     st.session_state["print_open_seq"] = 0
+if "cf_print_open_seq" not in st.session_state:
+    st.session_state["cf_print_open_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -1348,6 +1350,104 @@ with tab_cf:
             cf_disp = cf[["Неделя", "Сумма", "Расход_прогноз", "Остаток"]].copy()
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
+
+        # --- КНОПКИ СКАЧИВАНИЯ И ПЕЧАТИ ПЛАТЁЖНОГО КАЛЕНДАРЯ ---
+        cf_table_rows_html = ""
+        for _, r in cf_disp.iterrows():
+            w_num = int(r["Неделя"])
+            inc_v = float(r["Поступления (₸)"])
+            exp_v = float(r["Расходы с учётом факта (₸)"])
+            rem_v = float(r["Остаток на счёте (₸)"])
+            rem_color = "#dc2626" if rem_v < 0 else "#047857"
+            cf_table_rows_html += (
+                f'<tr>'
+                f'<td style="border:1px solid #000; padding:8px 10px; text-align:center;">Неделя {w_num}</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; white-space:nowrap;">{inc_v:,.2f}'.replace(",", " ") + f'</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; white-space:nowrap;">{exp_v:,.2f}'.replace(",", " ") + f'</td>'
+                f'<td style="border:1px solid #000; padding:8px 12px; text-align:right; font-weight:700; color:{rem_color}; white-space:nowrap;">{rem_v:,.2f}'.replace(",", " ") + f'</td>'
+                f'</tr>'
+            )
+
+        cf_inner_body = (
+            f'<div style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:24px; font-weight:700; line-height:1.25; margin-bottom:8px;">'
+            f'ПЛАТЁЖНЫЙ КАЛЕНДАРЬ — СМЕТА № <u>{doc_num}</u>'
+            f'</div>'
+            f'<div style="text-align:center; font-size:17px; line-height:1.45; margin-bottom:20px;">'
+            f'Проект: «<u><b>{project_name or "Не указан"}</b></u>» от «<u>{doc_date}</u>» г.'
+            f'</div>'
+            f'<div style="margin-bottom:8px;"><b>Стартовый остаток:</b> {fmt(current_cash)} | <b>Минимальный остаток:</b> {fmt(min_balance)} | <b>Кассовый разрыв:</b> {gap_weeks_str}</div>'
+            f'<div style="margin-bottom:18px;"><b>Итого поступления:</b> {fmt(cf["Сумма"].sum())} | <b>Итого прогноз расходов:</b> {fmt(cf["Расход_прогноз"].sum())}</div>'
+            f'<table style="width:100%; border-collapse:collapse; margin-bottom:20px; font-size:16px; table-layout:fixed;">'
+            f'<thead>'
+            f'<tr style="background:#f1f5f9;">'
+            f'<th style="border:1px solid #000; padding:8px; text-align:center;">Неделя</th>'
+            f'<th style="border:1px solid #000; padding:8px; text-align:center;">Поступления, ₸</th>'
+            f'<th style="border:1px solid #000; padding:8px; text-align:center;">Расходы с учётом факта, ₸</th>'
+            f'<th style="border:1px solid #000; padding:8px; text-align:center;">Остаток на счёте, ₸</th>'
+            f'</tr>'
+            f'</thead>'
+            f'<tbody>{cf_table_rows_html}</tbody>'
+            f'</table>'
+        )
+
+        cf_standalone_html = (
+            '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
+            '<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">'
+            f'<title>Платёжный календарь № {doc_num}</title>'
+            '<style>'
+            'body { margin: 16px; background: #fff; color: #000; font-family: \'Open Sans\', Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; word-break: normal; overflow-wrap: break-word; }'
+            '@media print { body { margin: 8mm; } }'
+            '</style>'
+            '</head><body>'
+            f'{cf_inner_body}'
+            '<script>window.onload = function() { setTimeout(function() { window.print(); }, 150); };</script>'
+            '</body></html>'
+        )
+
+        _, cf_dl_col, cf_pr_col = st.columns([3.0, 1.4, 1.0], vertical_alignment="center")
+        cf_dl_col.download_button(
+            label="Скачать календарь (.html)",
+            data=cf_standalone_html.encode("utf-8"),
+            file_name=f"Calendar_{doc_num}.html",
+            mime="text/html",
+            on_click=trigger_done_popup,
+            use_container_width=True
+        )
+        if cf_pr_col.button("Печать", key="btn_print_cf", use_container_width=True):
+            st.session_state["cf_print_open_seq"] += 1
+            trigger_done_popup()
+
+        if st.session_state["cf_print_open_seq"] > 0:
+            cf_seq = st.session_state["cf_print_open_seq"]
+            cf_b64 = base64.b64encode(cf_standalone_html.encode("utf-8")).decode("ascii")
+            components.html(
+                f"""
+                <!-- cf-open-{cf_seq} -->
+                <script>
+                    (function() {{
+                        var b64 = "{cf_b64}";
+                        var binary = atob(b64);
+                        var bytes = new Uint8Array(binary.length);
+                        for (var i = 0; i < binary.length; i++) {{
+                            bytes[i] = binary.charCodeAt(i);
+                        }}
+                        var blob = new Blob([bytes], {{ type: "text/html;charset=utf-8" }});
+                        var url = URL.createObjectURL(blob);
+                        var win = window.open(url, "_blank");
+                        if (!win) {{
+                            var a = document.createElement("a");
+                            a.href = url;
+                            a.target = "_blank";
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                        }}
+                    }})();
+                </script>
+                """,
+                height=0,
+                width=0
+            )
 
 # --- ОДНОРАЗОВЫЙ ПОПАП «ВЫПОЛНЕНО» ---
 if time.time() <= st.session_state.get("popup_until", 0.0):
