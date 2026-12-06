@@ -25,6 +25,8 @@ st.set_page_config(
 
 if "print_target" not in st.session_state:
     st.session_state["print_target"] = None
+if "do_print_now" not in st.session_state:
+    st.session_state["do_print_now"] = False
 if "popup_trigger" not in st.session_state:
     st.session_state["popup_trigger"] = 0
 if "ai_mode" not in st.session_state:
@@ -47,10 +49,11 @@ def show_done_popup():
             <script>
             (function() {{
                 const doc = window.parent.document;
-                const old = doc.getElementById("smetapuls-toast-{trig}");
+                const id = "smetapuls-toast";
+                const old = doc.getElementById(id);
                 if (old) old.remove();
                 const toast = doc.createElement("div");
-                toast.id = "smetapuls-toast-{trig}";
+                toast.id = id;
                 toast.innerText = "✅ Выполнено";
                 toast.style.cssText = [
                     "position: fixed",
@@ -62,19 +65,19 @@ def show_done_popup():
                     "color: #065F46",
                     "border: 2px solid #10B981",
                     "border-radius: 16px",
-                    "padding: 18px 42px",
+                    "padding: 16px 38px",
                     "font-family: 'Futura', 'Century Gothic', 'Open Sans', sans-serif",
-                    "font-size: 24px",
+                    "font-size: 22px",
                     "font-weight: 800",
                     "box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25)",
                     "pointer-events: none",
-                    "transition: opacity 0.4s ease"
+                    "transition: opacity 0.35s ease"
                 ].join(";");
                 doc.body.appendChild(toast);
                 setTimeout(() => {{
                     toast.style.opacity = "0";
-                    setTimeout(() => toast.remove(), 450);
-                }}, 2200);
+                    setTimeout(() => toast.remove(), 400);
+                }}, 2000);
             }})();
             </script>
             """,
@@ -82,162 +85,207 @@ def show_done_popup():
             width=0,
         )
 
-# --- ПОДКЛЮЧЕНИЕ ШРИФТОВ OPEN SANS И FUTURA ---
-st.markdown("""
+active_print_target = st.session_state.get("print_target") or "blank"
+
+if active_print_target == "charts":
+    print_css_block = """
+    body * {
+        visibility: hidden !important;
+    }
+    #printable-charts-print,
+    #printable-charts-print * {
+        visibility: visible !important;
+    }
+    #printable-charts-print {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        background: #FFFFFF !important;
+        padding: 12px !important;
+        margin: 0 !important;
+        z-index: 999999 !important;
+    }
+    """
+else:
+    print_css_block = """
+    body * {
+        visibility: hidden !important;
+    }
+    #printable-smeta-print,
+    #printable-smeta-print * {
+        visibility: visible !important;
+    }
+    #printable-smeta-print {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        background: #FFFFFF !important;
+        padding: 12px !important;
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        z-index: 999999 !important;
+    }
+    """
+
+# --- СТИЛИ И ШРИФТЫ ---
+st.markdown(f"""
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Futura:wght@500;600;700&family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
-:root {
+:root {{
     --font-heading: "Futura", "Century Gothic", "Trebuchet MS", Arial, sans-serif;
     --font-body: "Open Sans", Arial, Helvetica, sans-serif;
-}
+}}
 [data-testid="stAppViewContainer"],
-.stApp {
+.stApp {{
     background-color: #94A3B8 !important;
     font-family: var(--font-body) !important;
-}
-[data-testid="stMain"] {
+}}
+[data-testid="stMain"] {{
     background: transparent !important;
-}
-.block-container {
+}}
+.block-container {{
     background-color: #FFFFFF !important;
     padding-top: 1.5rem;
     padding-bottom: 3rem;
     padding-left: 2.5rem;
     padding-right: 2.5rem;
     max-width: 1680px !important;
-}
-div[data-testid="stVerticalBlockBorderWrapper"] {
+}}
+div[data-testid="stVerticalBlockBorderWrapper"] {{
     background-color: #FFFFFF !important;
     border: 1px solid #CBD5E1 !important;
     border-radius: 14px !important;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
     padding: 0.45rem !important;
-}
+}}
 html, body, p, span, div, label, li, td, th, input, textarea, select, button,
-[class*="css"], [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {
+[class*="css"], [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {{
     font-family: var(--font-body) !important;
-}
-html, body, [class*="css"] {
+}}
+html, body, [class*="css"] {{
     font-size: 18px !important;
-}
-p, li, label, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {
+}}
+p, li, label, [data-testid="stMarkdownContainer"] p, [data-testid="stMarkdownContainer"] li {{
     font-size: 18px !important;
     line-height: 1.5 !important;
-}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {
+}}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{
     font-size: 16px !important;
     line-height: 1.4 !important;
-}
+}}
 h1, h2, h3, h4, h5, h6,
 [data-testid="stHeading"] h1,
 [data-testid="stHeading"] h2,
 [data-testid="stHeading"] h3,
 [data-testid="stHeading"] h4,
 [data-testid="stHeading"] h5,
-[data-testid="stHeading"] h6 {
+[data-testid="stHeading"] h6 {{
     font-family: var(--font-heading) !important;
     letter-spacing: 0.01em;
-}
-h2, [data-testid="stHeading"] h2 {
+}}
+h2, [data-testid="stHeading"] h2 {{
     font-size: 36px !important;
     font-weight: 700 !important;
-}
-h4, [data-testid="stHeading"] h4 {
+}}
+h4, [data-testid="stHeading"] h4 {{
     font-size: 24px !important;
     font-weight: 700 !important;
-}
-h5, [data-testid="stHeading"] h5 {
+}}
+h5, [data-testid="stHeading"] h5 {{
     font-size: 21px !important;
     font-weight: 700 !important;
-}
+}}
+/* Обычные кнопки */
 button,
 [data-testid="baseButton-secondary"],
 [data-testid="baseButton-primary"],
 [data-testid="stDownloadButton"] button,
-[data-testid="stFormSubmitButton"] button {
+[data-testid="stFormSubmitButton"] button {{
     font-family: var(--font-body) !important;
-    font-size: 15.5px !important;
+    font-size: 15px !important;
     font-weight: 600 !important;
-    padding: 0.45rem 0.6rem !important;
+    padding: 0.45rem 0.65rem !important;
     line-height: 1.25 !important;
     white-space: normal !important;
     height: auto !important;
-    min-height: 42px !important;
-}
-/* Фикс загрузчика файлов */
-[data-testid="stFileUploader"],
-[data-testid="stFileUploader"] * {
-    min-height: 0 !important;
-    box-sizing: border-box !important;
-}
-[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    gap: 14px !important;
-    padding: 12px 16px !important;
-    min-height: 64px !important;
-}
-[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] > div:first-child {
-    display: flex !important;
-    align-items: center !important;
-    gap: 12px !important;
-    flex-shrink: 0 !important;
-}
-[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] button {
-    position: relative !important;
-    left: auto !important;
-    top: auto !important;
-    transform: none !important;
-    float: none !important;
-    margin: 0 !important;
-    padding: 6px 14px !important;
-    min-height: 36px !important;
-    height: auto !important;
-    width: auto !important;
-    flex-shrink: 0 !important;
-    white-space: nowrap !important;
-}
-[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] > div:last-child,
-[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] small,
-[data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] span {
-    position: relative !important;
-    left: auto !important;
-    top: auto !important;
-    transform: none !important;
-    margin: 0 !important;
+    min-height: 40px !important;
+}}
+button p,
+[data-testid="baseButton-secondary"] p,
+[data-testid="baseButton-primary"] p,
+[data-testid="stDownloadButton"] button p,
+[data-testid="stFormSubmitButton"] button p {{
+    font-size: 15px !important;
+    line-height: 1.25 !important;
     white-space: normal !important;
-    flex: 1 1 auto !important;
-}
-input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {
+    overflow: visible !important;
+    text-overflow: clip !important;
+}}
+/* Загрузчик файлов: сбрасываем кастомные размеры кнопок и отступы внутри дропзоны */
+[data-testid="stFileUploader"] section {{
+    padding: 12px 16px !important;
+    gap: 12px !important;
+}}
+[data-testid="stFileUploader"] button {{
+    min-height: 36px !important;
+    padding: 6px 14px !important;
+    white-space: nowrap !important;
+}}
+[data-testid="stFileUploader"] small,
+[data-testid="stFileUploader"] span {{
+    white-space: normal !important;
+}}
+input, textarea, [data-baseweb="input"] input, [data-baseweb="select"] * {{
     font-family: var(--font-body) !important;
     font-size: 17px !important;
-}
-button[data-baseweb="tab"] {
+}}
+button[data-baseweb="tab"] {{
     font-family: var(--font-heading) !important;
     font-size: 19px !important;
     font-weight: 600 !important;
     padding: 12px 22px !important;
-}
-[data-testid="stDataFrame"] * {
+}}
+[data-testid="stDataFrame"] * {{
     font-family: var(--font-body) !important;
     font-size: 16.5px !important;
-}
+}}
+/* Скрываем лишние iframe-обёртки components.html */
+iframe[height="0"] {{
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+    position: absolute !important;
+}}
 header[data-testid="stHeader"],
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
 .stAppDeployButton,
 #MainMenu,
-footer {
+footer {{
     display: none !important;
-}
-@page {
+}}
+@page {{
     size: A4 portrait;
     margin: 10mm;
-}
+}}
+@media print {{
+    html, body,
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"],
+    .stApp,
+    .block-container {{
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }}
+    {print_css_block}
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -440,9 +488,9 @@ def get_gemini_api_key():
 def get_cached_gemini_client(api_key: str):
     return genai.Client(api_key=api_key)
 
-def call_gemini_safe(api_key: str, prompt: str, system_instruction: str = "", max_tokens: int = 400):
+def call_gemini_safe(api_key: str, prompt: str, system_instruction: str = "", max_tokens: int = 450):
     client = get_cached_gemini_client(api_key)
-    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
     last_err = None
     for model_name in models_to_try:
         try:
@@ -557,7 +605,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     b_font = "'Open Sans', Arial, Helvetica, sans-serif"
 
     html = (
-        f'<div id="printable-smeta-doc" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
+        f'<div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; '
         f'box-shadow:0 8px 24px rgba(15,23,42,0.08); padding:44px 52px; color:#000000; '
         f'font-family:{b_font}; font-size:17px; line-height:1.55;">'
         f'<div style="text-align:center; font-family:{h_font}; font-size:25px; font-weight:700; margin-bottom:8px;">'
@@ -690,7 +738,7 @@ with col_ai:
         )
         current_cash = st.number_input("Начальный баланс счёта (₸)", value=float(base_meta["cash"]), step=100000.0)
 
-        b1, b2, b3 = st.columns([1, 0.96, 1.14])
+        b1, b2, b3 = st.columns([1, 0.96, 1.18])
         b1.button("Проверить разрыв", on_click=set_ai_mode, args=("gap",), use_container_width=True)
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
         b3.button("План действий (ИИ)", on_click=set_ai_mode, args=("plan",), use_container_width=True)
@@ -926,7 +974,7 @@ def generate_ai_reply(user_question):
         )
         if txt:
             return txt
-        return f"⚠️ Ошибка обращения к Gemini API: `{err}`. Проверьте `GEMINI_API_KEY`."
+        return f"⚠️ Ошибка обращения к Gemini API: `{err}`."
 
     q_low = user_question.lower().strip()
     if any(w in q_low for w in ["как дела", "привет", "здравствуй", "кто ты"]):
@@ -1004,7 +1052,7 @@ if st.session_state["ai_mode"] is not None:
                             st.caption(f"Комментарий AI-аналитика: {cfo_txt}")
 
                     st.markdown("---")
-                    ch_top_l, ch_top_r = st.columns([4, 1], vertical_alignment="center")
+                    ch_top_l, ch_top_r = st.columns([4, 1.2], vertical_alignment="center")
                     ch_top_l.markdown("##### Чат с ИИ по плану действий")
                     if ch_top_r.button("Очистить чат", key="clear_plan_chat", use_container_width=True):
                         st.session_state["chat_messages"] = []
@@ -1020,7 +1068,7 @@ if st.session_state["ai_mode"] is not None:
                                 st.markdown(msg["content"])
 
                     with st.form("plan_ai_chat_form", clear_on_submit=True):
-                        in_col, btn_col = st.columns([5, 1.2], vertical_alignment="bottom")
+                        in_col, btn_col = st.columns([4.8, 1.4], vertical_alignment="bottom")
                         plan_q = in_col.text_input(
                             "Вопрос по плану действий",
                             placeholder="Напишите вопрос по плану или сценарий «что если»...",
@@ -1061,7 +1109,7 @@ with tab_blank:
         '<script>window.onload = function(){ window.print(); };</script>'
         '</body></html>'
     )
-    _, dl_col, pr_col = st.columns([3.3, 1.25, 0.85])
+    _, dl_col, pr_col = st.columns([3.2, 1.35, 1.0])
     dl_col.download_button(
         label="Скачать бланк (.html)",
         data=full_standalone_html.encode("utf-8"),
@@ -1071,6 +1119,7 @@ with tab_blank:
     )
     if pr_col.button("Печать", type="primary", use_container_width=True):
         st.session_state["print_target"] = "blank"
+        st.session_state["do_print_now"] = True
         trigger_popup()
         st.rerun()
 
@@ -1078,7 +1127,7 @@ with tab_blank:
 
 # --- ВКЛАДКА 3: ПЛАТЁЖНЫЙ КАЛЕНДАРЬ ---
 with tab_cf:
-    cf_top_l, cf_top_r = st.columns([4.2, 1.1], vertical_alignment="center")
+    cf_top_l, cf_top_r = st.columns([4.0, 1.35], vertical_alignment="center")
     with cf_top_l:
         if not gap_rows.empty:
             st.error(f"Прогнозируется кассовый разрыв на неделях: {gap_weeks_str}. Нехватка средств составит {fmt(abs(min_balance))}.")
@@ -1087,6 +1136,7 @@ with tab_cf:
     with cf_top_r:
         if st.button("Печать графиков", key="print_charts_btn", type="primary", use_container_width=True):
             st.session_state["print_target"] = "charts"
+            st.session_state["do_print_now"] = True
             trigger_popup()
             st.rerun()
 
@@ -1274,71 +1324,56 @@ with tab_cf:
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
-# --- НАДЁЖНАЯ ПЕЧАТЬ ТОЛЬКО БЛАНКА ИЛИ ТОЛЬКО ГРАФИКОВ БЕЗ ЛИШНИХ ЛИСТОВ ---
-if st.session_state.get("print_target") in ("blank", "charts"):
-    p_target = st.session_state["print_target"]
-    st.session_state["print_target"] = None
+# --- СКРЫТЫЕ КОНТЕЙНЕРЫ ТОЛЬКО ДЛЯ ПЕЧАТИ ---
+st.markdown(f'<div id="printable-smeta-print" style="display:none;">{blank_html}</div>', unsafe_allow_html=True)
 
-    if p_target == "blank":
-        print_body = blank_html
-        print_title = f"Смета № {doc_num}"
-    else:
-        rows_cf_html = ""
-        for _, r in cf.iterrows():
-            w_i = int(r["Неделя"])
-            inc_v = f"{float(r['Сумма']):,.0f} ₸".replace(",", " ")
-            exp_v = f"{float(r['Расход_прогноз']):,.0f} ₸".replace(",", " ")
-            rem_v = f"{float(r['Остаток']):,.0f} ₸".replace(",", " ")
-            rem_col = "#DC2626" if float(r["Остаток"]) < 0 else "#0F172A"
-            rows_cf_html += (
-                f"<tr>"
-                f"<td style='border:1px solid #000;padding:8px;text-align:center;'>Неделя {w_i}</td>"
-                f"<td style='border:1px solid #000;padding:8px;text-align:right;'>{inc_v}</td>"
-                f"<td style='border:1px solid #000;padding:8px;text-align:right;'>{exp_v}</td>"
-                f"<td style='border:1px solid #000;padding:8px;text-align:right;font-weight:700;color:{rem_col};'>{rem_v}</td>"
-                f"</tr>"
-            )
-        print_title = f"Платёжный календарь — Смета № {doc_num}"
-        print_body = (
-            f"<div style='font-family:Futura,Open Sans,sans-serif;font-size:22px;font-weight:700;margin-bottom:8px;'>"
-            f"Платёжный календарь и потоки — Смета № {doc_num}</div>"
-            f"<div style='font-size:15px;margin-bottom:16px;'>Проект: <b>{project_name or '—'}</b> | Дата: {doc_date} | Мин. остаток: <b>{fmt(min_balance)}</b></div>"
-            f"<table style='width:100%;border-collapse:collapse;font-size:15px;'>"
-            f"<thead><tr style='background:#f1f5f9;'>"
-            f"<th style='border:1px solid #000;padding:8px;'>Неделя</th>"
-            f"<th style='border:1px solid #000;padding:8px;'>Поступления</th>"
-            f"<th style='border:1px solid #000;padding:8px;'>Расходы</th>"
-            f"<th style='border:1px solid #000;padding:8px;'>Остаток</th>"
-            f"</tr></thead><tbody>{rows_cf_html}</tbody></table>"
+cf_print_rows = ""
+if "Неделя" in cf.columns and not cf.empty:
+    for _, r in cf.iterrows():
+        w_i = int(r["Неделя"])
+        inc_v = f"{float(r['Сумма']):,.0f} ₸".replace(",", " ")
+        exp_v = f"{float(r['Расход_прогноз']):,.0f} ₸".replace(",", " ")
+        rem_v = f"{float(r['Остаток']):,.0f} ₸".replace(",", " ")
+        rem_col = "#DC2626" if float(r["Остаток"]) < 0 else "#0F172A"
+        cf_print_rows += (
+            f"<tr>"
+            f"<td style='border:1px solid #000;padding:8px;text-align:center;'>Неделя {w_i}</td>"
+            f"<td style='border:1px solid #000;padding:8px;text-align:right;'>{inc_v}</td>"
+            f"<td style='border:1px solid #000;padding:8px;text-align:right;'>{exp_v}</td>"
+            f"<td style='border:1px solid #000;padding:8px;text-align:right;font-weight:700;color:{rem_col};'>{rem_v}</td>"
+            f"</tr>"
         )
 
-    safe_doc_html = (
-        "<!DOCTYPE html><html lang='ru'><head><meta charset='utf-8'>"
-        "<link href='https://fonts.googleapis.com/css2?family=Futura:wght@500;600;700&family=Open+Sans:wght@400;600;700&display=swap' rel='stylesheet'>"
-        f"<title>{print_title}</title>"
-        "<style>@page{size:A4 portrait;margin:10mm;} body{margin:0;padding:16px;background:#fff;color:#000;font-family:'Open Sans',Arial,sans-serif;}</style>"
-        f"</head><body>{print_body}</body></html>"
-    )
+charts_print_html = (
+    f"<div style='font-family:Futura,Open Sans,sans-serif;font-size:22px;font-weight:700;margin-bottom:8px;'>"
+    f"Платёжный календарь и потоки — Смета № {doc_num}</div>"
+    f"<div style='font-size:15px;margin-bottom:16px;'>Проект: <b>{project_name or '—'}</b> | Дата: {doc_date} | Мин. остаток: <b>{fmt(min_balance)}</b></div>"
+    f"<table style='width:100%;border-collapse:collapse;font-size:15px;'>"
+    f"<thead><tr style='background:#f1f5f9;'>"
+    f"<th style='border:1px solid #000;padding:8px;'>Неделя</th>"
+    f"<th style='border:1px solid #000;padding:8px;'>Поступления</th>"
+    f"<th style='border:1px solid #000;padding:8px;'>Расходы</th>"
+    f"<th style='border:1px solid #000;padding:8px;'>Остаток</th>"
+    f"</tr></thead><tbody>{cf_print_rows}</tbody></table>"
+)
+st.markdown(f'<div id="printable-charts-print" style="display:none;">{charts_print_html}</div>', unsafe_allow_html=True)
 
-    import json
-    js_payload = json.dumps(safe_doc_html)
+if st.session_state.get("do_print_now"):
+    st.session_state["do_print_now"] = False
+    target_id = "printable-charts-print" if st.session_state.get("print_target") == "charts" else "printable-smeta-print"
     components.html(
         f"""
         <script>
         (function() {{
-            const htmlDoc = {js_payload};
-            const w = window.open("", "_blank", "width=960,height=800");
-            if (w) {{
-                w.document.open();
-                w.document.write(htmlDoc);
-                w.document.close();
-                w.focus();
-                setTimeout(function() {{
-                    w.print();
-                }}, 350);
-            }} else {{
+            const doc = window.parent.document;
+            const el = doc.getElementById("{target_id}");
+            if (el) el.style.display = "block";
+            setTimeout(function() {{
                 window.parent.print();
-            }}
+                setTimeout(function() {{
+                    if (el) el.style.display = "none";
+                }}, 500);
+            }}, 200);
         }})();
         </script>
         """,
