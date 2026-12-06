@@ -1,6 +1,7 @@
 import io
 import os
 import time
+import json
 import sqlite3
 from datetime import date
 import pandas as pd
@@ -115,49 +116,32 @@ footer {
 }
 @page {
     size: A4 portrait;
-    margin: 10mm;
+    margin: 12mm;
 }
 @media print {
+    header, footer, nav, button,
+    [data-testid="stSidebar"],
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    .bottom-done-popup {
+        display: none !important;
+    }
     html, body,
     [data-testid="stAppViewContainer"],
     [data-testid="stMain"],
-    .stApp {
+    .stApp,
+    .block-container {
         background: #FFFFFF !important;
         margin: 0 !important;
         padding: 0 !important;
-        overflow: visible !important;
-    }
-    .block-container {
-        padding: 0 !important;
-        margin: 0 !important;
         max-width: 100% !important;
-    }
-    .block-container *:not(:has(#printable-smeta-doc)):not(#printable-smeta-doc):not(#printable-smeta-doc *) {
-        display: none !important;
-    }
-    div:has(#printable-smeta-doc),
-    section:has(#printable-smeta-doc) {
-        margin: 0 !important;
-        padding: 0 !important;
-        border: none !important;
         box-shadow: none !important;
-        transform: none !important;
-        position: static !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        gap: 0 !important;
     }
     #printable-smeta-doc {
-        position: static !important;
-        width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
         border: none !important;
-        border-radius: 0 !important;
         box-shadow: none !important;
-    }
-    .bottom-done-popup {
-        display: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
     }
 }
 </style>
@@ -510,6 +494,45 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     )
     return html, total_expenses, profit, margin
 
+def open_print_window(doc_html, title="Смета доходов и расходов"):
+    standalone_doc = (
+        '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
+        f'<title>{title}</title>'
+        '<style>'
+        '@page { size: A4 portrait; margin: 12mm; }'
+        'body { margin: 0; padding: 16px; background: #ffffff; color: #000000; font-family: Arial, Helvetica, sans-serif; }'
+        '#printable-smeta-doc { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }'
+        '</style></head><body>'
+        f'{doc_html}'
+        '<script>'
+        'window.addEventListener("load", function() {'
+        '  setTimeout(function() { window.print(); }, 250);'
+        '});'
+        '</script>'
+        '</body></html>'
+    )
+    encoded = json.dumps(standalone_doc)
+    components.html(
+        f"""
+        <script>
+        (function() {{
+            const htmlContent = {encoded};
+            const win = window.open("", "_blank", "width=960,height=820,scrollbars=yes");
+            if (win) {{
+                win.document.open();
+                win.document.write(htmlContent);
+                win.document.close();
+                win.focus();
+            }} else if (window.parent) {{
+                window.parent.print();
+            }}
+        }})();
+        </script>
+        """,
+        height=0,
+        width=0
+    )
+
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
 if "popup_seq" not in st.session_state:
@@ -518,6 +541,8 @@ if "popup_until" not in st.session_state:
     st.session_state["popup_until"] = 0.0
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
+if "print_seq" not in st.session_state:
+    st.session_state["print_seq"] = 0
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -532,6 +557,7 @@ def clear_chat_action():
     trigger_done_popup()
 
 def trigger_print_action():
+    st.session_state["print_seq"] += 1
     st.session_state["do_print"] = True
     trigger_done_popup()
 
@@ -549,10 +575,6 @@ with st.container(border=True):
 
 ex_s, ex_i, ex_meta = get_example_data()
 base_s, base_i, base_meta = (ex_s, ex_i, ex_meta) if use_example else get_empty_data()
-
-if st.session_state.get("do_print"):
-    st.session_state["do_print"] = False
-    components.html("<script>setTimeout(function(){ window.parent.print(); }, 300);</script>", height=0, width=0)
 
 if "income_source_sig" not in st.session_state:
     st.session_state["income_source_sig"] = None
@@ -1000,6 +1022,10 @@ with tab_blank:
         use_container_width=True
     )
     pr_col.button("Печать", type="primary", on_click=trigger_print_action, use_container_width=True)
+
+    if st.session_state.get("do_print"):
+        st.session_state["do_print"] = False
+        open_print_window(blank_html, title=f"Смета № {doc_num}")
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
