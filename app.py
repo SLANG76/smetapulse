@@ -72,14 +72,13 @@ footer {
         opacity: 1;
         transform: translate(-50%, 0);
     }
-    82% {
+    78% {
         opacity: 1;
         transform: translate(-50%, 0);
     }
     100% {
         opacity: 0;
         transform: translate(-50%, 12px);
-        visibility: hidden;
     }
 }
 .bottom-done-popup {
@@ -98,7 +97,7 @@ footer {
     white-space: nowrap;
     pointer-events: none;
     box-shadow: 0 14px 36px rgba(15, 23, 42, 0.25);
-    animation: bottomPopupLife 3.2s ease forwards;
+    animation: bottomPopupLife 2.4s ease forwards;
 }
 @media (max-width: 768px) {
     .block-container {
@@ -514,15 +513,12 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
 
 if "ai_mode" not in st.session_state:
     st.session_state["ai_mode"] = None
-if "popup_counter" not in st.session_state:
-    st.session_state["popup_counter"] = 0
 if "show_done_popup" not in st.session_state:
     st.session_state["show_done_popup"] = False
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
 
 def trigger_done_popup():
-    st.session_state["popup_counter"] += 1
     st.session_state["show_done_popup"] = True
 
 def set_ai_mode(mode_name):
@@ -1193,16 +1189,27 @@ with tab_cf:
             cf_disp.columns = ["Неделя", "Поступления (₸)", "Расходы с учётом факта (₸)", "Остаток на счёте (₸)"]
             st.dataframe(cf_disp, use_container_width=True, hide_index=True)
 
-# --- ВСПЛЫВАЮЩИЙ ПОПАП ДЛЯ КАЖДОГО ИСПОЛЬЗОВАНИЯ КНОПОК ---
+# --- ОДНОРАЗОВЫЙ ПОПАП «ВЫПОЛНЕНО» ---
+popup_placeholder = st.empty()
 if st.session_state.get("show_done_popup"):
     st.session_state["show_done_popup"] = False
-    run_id = st.session_state["popup_counter"]
-    popup_slot = st.empty()
-    with popup_slot.container():
-        st.markdown(
-            f'<div id="done-popup-{run_id}" class="bottom-done-popup">✅ Выполнено</div>',
-            unsafe_allow_html=True
-        )
+    popup_placeholder.markdown(
+        '<div id="single-done-popup" class="bottom-done-popup">✅ Выполнено</div>',
+        unsafe_allow_html=True
+    )
+    components.html(
+        """
+        <script>
+        setTimeout(function() {
+            const doc = window.parent.document;
+            const el = doc.getElementById("single-done-popup");
+            if (el) el.remove();
+        }, 2350);
+        </script>
+        """,
+        height=0,
+        width=0
+    )
 
 conn.execute(
     "INSERT INTO runs (project_name, initial_cash, min_cash, gap_weeks) VALUES (?, ?, ?, ?)",
