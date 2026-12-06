@@ -697,9 +697,9 @@ with col_ai:
         current_cash = st.number_input("Начальный баланс счёта (₸)", value=float(base_meta["cash"]), step=100000.0)
 
         b1, b2, b3 = st.columns(3)
-        b1.button("Проверить разрыв", on_click=set_ai_mode, args=("gap",), use_container_width=True)
+        b1.button("Разрывы", on_click=set_ai_mode, args=("gap",), use_container_width=True)
         b2.button("Проверить цены", on_click=set_ai_mode, args=("prices",), use_container_width=True)
-        b3.button("План действий (ИИ)", on_click=set_ai_mode, args=("plan",), use_container_width=True)
+        b3.button("AI-советник", on_click=set_ai_mode, args=("plan",), use_container_width=True)
 
 # --- ЧТЕНИЕ ДАННЫХ (СО ВСЕХ ЛИСТОВ СО СМЕТОЙ) ---
 if uploaded_file is not None:
@@ -934,9 +934,9 @@ def generate_ai_reply(user_question):
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     system_instruction=(
-                        "Ты живой финансовый ассистент в приложении «СметаПульс». "
+                        "Ты AI-советник в приложении «СметаПульс». "
                         "Отвечай на русском языке, по делу и естественно: на общие или разговорные вопросы отвечай нормально, "
-                        "а на вопросы по плану действий, смете, кассовым разрывам, ценам и сценариям «что если» — давай точные расчёты в ₸ "
+                        "а на вопросы по смете, кассовым разрывам, ценам и сценариям «что если» — давай точные расчёты в ₸ "
                         "и при необходимости задавай 1 короткий уточняющий вопрос."
                     ),
                     temperature=0.45
@@ -951,7 +951,7 @@ def generate_ai_reply(user_question):
     if any(w in q_low for w in ["как дела", "привет", "здравствуй", "кто ты"]):
         return (
             "Привет! Ключ `GEMINI_API_KEY` пока не найден, поэтому работаю в локальном расчётном режиме. "
-            "Задайте вопрос по плану действий или сценариям «что если»."
+            "Задайте вопрос по смете или сценариям «что если»."
         )
     if "бюджет" in q_low and ("0" in q_low or "ноль" in q_low):
         zero_profit = round(0.0 - total_exp_val, 2)
@@ -979,7 +979,7 @@ if st.session_state["ai_mode"] is not None:
             elif mode == "prices":
                 h_left.markdown("#### Аудит сметных цен и перерасходов")
             else:
-                h_left.markdown("#### План действий (ИИ)")
+                h_left.markdown("#### AI-советник")
 
             h_right.button("Закрыть", on_click=set_ai_mode, args=(None,), use_container_width=True)
 
@@ -1037,16 +1037,16 @@ if st.session_state["ai_mode"] is not None:
                             except Exception as e:
                                 st.caption(f"Комментарий AI-аналитика недоступен: {e}")
 
-                        # --- СТАТИЧНЫЙ ПРОКРУЧИВАЕМЫЙ ЧАТ С ИИ ВНУТРИ ПЛАНА ДЕЙСТВИЙ ---
+                        # --- СТАТИЧНЫЙ ПРОКРУЧИВАЕМЫЙ ЧАТ С AI-СОВЕТНИКОМ ---
                         st.markdown("---")
                         ch_top_l, ch_top_r = st.columns([3.8, 1.4], vertical_alignment="center")
-                        ch_top_l.markdown("##### Чат с ИИ по плану действий")
+                        ch_top_l.markdown("##### Чат с AI-советником")
                         ch_top_r.button("Очистить чат", key="clear_plan_chat", on_click=clear_chat_action, use_container_width=True)
 
                         chat_scroll_box = st.container(height=300, border=True)
                         with chat_scroll_box:
                             if not st.session_state["chat_messages"]:
-                                st.caption("Задайте вопрос по плану действий или сценарию «что если» — переписка листается внутри этого окна.")
+                                st.caption("Задайте вопрос AI-советнику по смете или сценарию «что если» — переписка листается внутри этого окна.")
                             for msg in st.session_state["chat_messages"]:
                                 with st.chat_message(msg["role"]):
                                     st.markdown(msg["content"])
@@ -1054,8 +1054,8 @@ if st.session_state["ai_mode"] is not None:
                         with st.form("plan_ai_chat_form", clear_on_submit=True):
                             in_col, btn_col = st.columns([4.6, 1.4], vertical_alignment="bottom")
                             plan_q = in_col.text_input(
-                                "Вопрос по плану действий",
-                                placeholder="Напишите вопрос по плану или сценарий «что если»...",
+                                "Вопрос AI-советнику",
+                                placeholder="Напишите вопрос по смете или сценарий «что если»...",
                                 label_visibility="collapsed"
                             )
                             send_q = btn_col.form_submit_button("Спросить", use_container_width=True)
