@@ -635,8 +635,12 @@ if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = []
 if "print_open_seq" not in st.session_state:
     st.session_state["print_open_seq"] = 0
+if "print_now" not in st.session_state:
+    st.session_state["print_now"] = False
 if "cf_print_open_seq" not in st.session_state:
     st.session_state["cf_print_open_seq"] = 0
+if "cf_print_now" not in st.session_state:
+    st.session_state["cf_print_now"] = False
 
 def trigger_done_popup():
     st.session_state["popup_seq"] += 1
@@ -652,6 +656,7 @@ def clear_chat_action():
 
 def open_print_page_action():
     st.session_state["print_open_seq"] += 1
+    st.session_state["print_now"] = True
     trigger_done_popup()
 
 # =========================================================
@@ -1120,7 +1125,8 @@ with tab_blank:
 
     st.markdown(blank_html, unsafe_allow_html=True)
 
-    if st.session_state["print_open_seq"] > 0:
+    if st.session_state["print_now"]:
+        st.session_state["print_now"] = False
         p_seq = st.session_state["print_open_seq"]
         b64_html = base64.b64encode(full_standalone_html.encode("utf-8")).decode("ascii")
         components.html(
@@ -1702,9 +1708,11 @@ with tab_cf:
         )
         if cf_pr_col.button("Печать", key="btn_print_cf", use_container_width=True):
             st.session_state["cf_print_open_seq"] += 1
+            st.session_state["cf_print_now"] = True
             trigger_done_popup()
 
-        if st.session_state["cf_print_open_seq"] > 0:
+        if st.session_state["cf_print_now"]:
+            st.session_state["cf_print_now"] = False
             cf_seq = st.session_state["cf_print_open_seq"]
             cf_b64 = base64.b64encode(cf_standalone_html.encode("utf-8")).decode("ascii")
             components.html(
