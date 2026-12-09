@@ -378,7 +378,7 @@ def get_empty_data():
     df_s["План"] = 0.0
     df_i = pd.DataFrame([[1, 0.0, "Поступление по договору"]], columns=["Неделя", "Сумма", "Основание платежа"])
     meta = {
-        "doc_num": "1-СМ",
+        "doc_num": "",
         "project": "",
         "customer": "",
         "executor": "",
@@ -516,13 +516,14 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     exp_str = f"{total_expenses:,.2f}".replace(",", " ")
     prof_str = f"{profit:,.2f}".replace(",", " ")
 
+    disp_doc_num = doc_num.strip() if doc_num and doc_num.strip() else "____"
     disp_project = project if project.strip() else "_____________________________________________"
     disp_customer = customer if customer.strip() else "_______________________________"
     disp_executor = executor if executor.strip() else "_______________________________"
 
     inner_body = (
         f'<div class="doc-title" style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:25px; font-weight:700; line-height:1.25; margin-bottom:8px; word-break:normal; overflow-wrap:break-word;">'
-        f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{doc_num}</u>'
+        f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{disp_doc_num}</u>'
         f'</div>'
         f'<div class="doc-subtitle" style="text-align:center; font-size:17px; line-height:1.45; margin-bottom:20px; word-break:normal; overflow-wrap:break-word;">'
         f'по проекту: «<u><b>{disp_project}</b></u>» от «<u>{doc_date}</u>» г.'
@@ -613,7 +614,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     standalone_html = (
         '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
         '<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">'
-        f'<title>Смета доходов и расходов № {doc_num}</title>'
+        f'<title>Смета доходов и расходов № {disp_doc_num}</title>'
         '<style>'
         'body { margin: 16px; background: #fff; color: #000; font-family: \'Open Sans\', Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; word-break: normal; overflow-wrap: break-word; }'
         '@media print { body { margin: 8mm; } }'
@@ -809,8 +810,9 @@ ai_slot = st.container()
 # =========================================================
 # 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ И ДОХОДОВ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 # =========================================================
+blank_tab_title = f"Бланк сметы № {doc_num.strip()}" if doc_num and doc_num.strip() else "Бланк сметы"
 tab_blank, tab_edit, tab_cf = st.tabs([
-    "Бланк сметы № 1-СМ",
+    blank_tab_title,
     "Редактор статей затрат",
     "Платёжный календарь"
 ])
@@ -1660,9 +1662,10 @@ with tab_cf:
                 f'</tr>'
             )
 
+        disp_cf_doc_num = doc_num.strip() if doc_num and doc_num.strip() else "____"
         cf_inner_body = (
             f'<div style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:24px; font-weight:700; line-height:1.25; margin-bottom:8px;">'
-            f'ПЛАТЁЖНЫЙ КАЛЕНДАРЬ — СМЕТА № <u>{doc_num}</u>'
+            f'ПЛАТЁЖНЫЙ КАЛЕНДАРЬ — СМЕТА № <u>{disp_cf_doc_num}</u>'
             f'</div>'
             f'<div style="text-align:center; font-size:17px; line-height:1.45; margin-bottom:20px;">'
             f'Проект: «<u><b>{project_name or "Не указан"}</b></u>» от «<u>{doc_date}</u>» г.'
@@ -1686,7 +1689,7 @@ with tab_cf:
         cf_standalone_html = (
             '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
             '<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">'
-            f'<title>Платёжный календарь № {doc_num}</title>'
+            f'<title>Платёжный календарь № {disp_cf_doc_num}</title>'
             '<style>'
             'body { margin: 16px; background: #fff; color: #000; font-family: \'Open Sans\', Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; word-break: normal; overflow-wrap: break-word; }'
             '@media print { body { margin: 8mm; } }'
@@ -1701,7 +1704,7 @@ with tab_cf:
         cf_dl_col.download_button(
             label="Скачать календарь (.html)",
             data=cf_standalone_html.encode("utf-8"),
-            file_name=f"Calendar_{doc_num}.html",
+            file_name=f"Calendar_{disp_cf_doc_num}.html",
             mime="text/html",
             on_click=trigger_done_popup,
             use_container_width=True
