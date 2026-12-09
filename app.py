@@ -151,10 +151,13 @@ button[data-baseweb="tab"] {
     font-size: 18px !important;
     font-weight: 700 !important;
     min-height: 48px !important;
+    max-width: 340px !important;
     height: auto !important;
     padding: 10px 22px !important;
     line-height: 1.3 !important;
-    white-space: normal !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
 }
 
 [data-testid="stRadio"] label,
@@ -522,7 +525,7 @@ def build_printable_html(doc_num, project, doc_date, customer, executor, df_item
     disp_executor = executor if executor.strip() else "_______________________________"
 
     inner_body = (
-        f'<div class="doc-title" style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:25px; font-weight:700; line-height:1.25; margin-bottom:8px; word-break:normal; overflow-wrap:break-word;">'
+        f'<div class="doc-title" style="text-align:center; font-family:\'Futura\', \'Century Gothic\', \'Open Sans\', sans-serif; font-size:25px; font-weight:700; line-height:1.25; margin-bottom:8px; word-break:break-word; overflow-wrap:break-word;">'
         f'СМЕТА ДОХОДОВ И РАСХОДОВ № <u>{disp_doc_num}</u>'
         f'</div>'
         f'<div class="doc-subtitle" style="text-align:center; font-size:17px; line-height:1.45; margin-bottom:20px; word-break:normal; overflow-wrap:break-word;">'
@@ -810,7 +813,9 @@ ai_slot = st.container()
 # =========================================================
 # 3. ВКЛАДКИ: БЛАНК / РЕДАКТОР ЗАТРАТ И ДОХОДОВ / ПЛАТЁЖНЫЙ КАЛЕНДАРЬ
 # =========================================================
-blank_tab_title = f"Бланк сметы № {doc_num.strip()}" if doc_num and doc_num.strip() else "Бланк сметы"
+clean_doc_num = " ".join(str(doc_num or "").split())
+short_doc_num = (clean_doc_num[:20].rstrip() + "…") if len(clean_doc_num) > 20 else clean_doc_num
+blank_tab_title = f"Бланк сметы № {short_doc_num}" if short_doc_num else "Бланк сметы"
 tab_blank, tab_edit, tab_cf = st.tabs([
     blank_tab_title,
     "Редактор статей затрат",
